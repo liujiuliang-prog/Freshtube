@@ -1,0 +1,173 @@
+package com.liskovsoft.smartyoutubetv2.common.misc.recommend;
+
+import android.content.Context;
+
+import com.liskovsoft.mediaserviceinterfaces.ChannelGroupService;
+import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
+import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * SmartTube-JL local recommendation rules layer.
+ *
+ * Runs on the whole home feed (all rows) right before rendering, on top of YouTube's
+ * native recommendations. No AI, no changes to YouTube's algorithm — purely local
+ * filtering / de-duplication / frequency capping.
+ *
+ * P0 rules (in order):
+ *  1. Drop already-watched videos
+ *  2. Drop videos from blocked channels
+ *  3. Drop videos matching blocked topic keywords
+ *  4. Drop videos from subscribed channels (regular + grouped subscriptions)
+ *  5. Global video-id de-duplication across all rows
+ *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed
+ *
+ * Rows emptied by filtering are removed. Missing content is never back-filled.
+ */
+public class HomeFeedFilter {
+    private static final int MAX_CHANNEL_PER_HOME = 2;
+
+    /**
+     * Apply all P0 rules to the home feed in place.
+     */
+    public static void filter(Context context, List<MediaGroup> mediaGroups) {
+        if (context == null || mediaGroups == null || mediaGroups.isEmpty()) {
+            return;
+        }
+
+        final Set<String> watchedIds = collectWatchedIds(context);
+        final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
+        final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
+        final Set<String> subscribedIds = collectSubscribedIds(context);
+
+        final Set<String> seenVideoIds = new HashSet<>();
+        final Map<String, Integer> channelCounts = new HashMap<>();
+
+        Helpers.removeIf(mediaGroups, mediaGroup -> {
+            List<MediaItem> items = mediaGroup != null ? mediaGroup.getMediaItems() : null;
+            if (items == null || items.isEmpty()) {
+                return true; // remove empty rows
+            }
+
+            Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
+                    blockedTopics, subscribedIds, seenVideoIds, channelCounts));
+
+            return items.isEmpty(); // remove the row if nothing survived
+        });
+    }
+
+    private static boolean shouldDrop(MediaItem item,
+                                      Set<String> watchedIds,
+                                      BlockedChannelData blockedChannels,
+                                      BlockedTopicData blockedTopics,
+                                      Set<String> subscribedIds,
+                                      Set<String> seenVideoIds,
+                                      Map<String, Integer> channelCounts) {
+        if (item == null) {
+            return true;
+        }
+
+        String videoId = item.getVideoId();
+        String channelId = item.getChannelId();
+        String title = item.getTitle();
+        String author = item.getAuthor();
+
+        // Rule 1: already watched
+        if (!Helpers.allNulls(videoId) && watchedIds.contains(videoId)) {
+            return true;
+        }
+
+        // Rule 2: blocked channel
+        if (blockedChannels.containsChannel(channelId, author)) {
+            return true;
+        }
+
+        // Rule 3: blocked topic keyword (match title and author)
+        if (blockedTopics.contains(title) || blockedTopics.contains(author)) {
+            return true;
+        }
+
+        // Rule 4: subscribed channel
+        if (!Helpers.allNulls(channelId) && subscribedIds.contains(channelId)) {
+            return true;
+        }
+
+        // Rule 5: global video-id de-duplication
+        if (!Helpers.allNulls(videoId)) {
+            if (seenVideoIds.contains(videoId)) {
+                return true;
+            }
+            seenVideoIds.add(videoId);
+        }
+
+        // Rule 6: channel frequency cap
+        if (!Helpers.allNulls(channelId)) {
+            int count = channelCounts.containsKey(channelId) ? channelCounts.get(channelId) : 0;
+            if (count >= MAX_CHANNEL_PER_HOME) {
+                return true;
+            }
+            channelCounts.put(channelId, count + 1);
+        }
+
+        return false;
+    }
+
+    private static Set<String> collectWatchedIds(Context context) {
+        Set<String> result = new HashSet<>();
+        VideoStateService service = VideoStateService.instance(context);
+        if (service == null) {
+            return result;
+        }
+        for (VideoStateService.State state : service.getStates()) {
+            if (state != null && state.video != null && !Helpers.allNulls(state.video.videoId)) {
+                result.add(state.video.videoId);
+            }
+        }
+        return result;
+    }
+
+    private static Set<String> collectSubscribedIds(Context context) {
+        Set<String> result = new HashSet<>();
+        result.addAll(SubscribedChannelCache.instance(context).getAll());
+
+        // Grouped (category) subscriptions
+        try {
+            ServiceManager serviceManager = YouTubeServiceManager.instance();
+            if (serviceManager != null) {
+                ChannelGroupService groupService = serviceManager.getChannelGroupService();
+                if (groupService != null) {
+                    List<ItemGroup> groups = groupService.getChannelGroups();
+                    if (groups != null) {
+                        for (ItemGroup group : groups) {
+                            List<ItemGroup.Item> items = group.getItems();
+                            if (items != null) {
+                                for (ItemGroup.Item item : items) {
+                                    if (item != null && !Helpers.allNulls(item.getChannelId())) {
+                                        result.add(item.getChannelId());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Group subscription service may be unavailable (e.g. signed out). Ignore safely.
+        }
+
+        return result;
+    }
+}

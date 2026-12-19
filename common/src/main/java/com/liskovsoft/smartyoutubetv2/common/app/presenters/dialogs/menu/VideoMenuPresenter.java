@@ -30,8 +30,10 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
@@ -392,6 +394,17 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     private void removeSuggestedItemAndClose() {
+        // SmartTube-JL: persist a local "not interested" signal so it actually affects
+        // future home recommendations, not just the current item. Use the author as the
+        // topic keyword (for people/topic channels this is the most meaningful token).
+        if (mVideo != null) {
+            String topic = mVideo.getAuthor();
+            if (topic == null || topic.isEmpty()) {
+                topic = mVideo.getTitle();
+            }
+            BlockedTopicData.instance(getContext()).addTopic(topic);
+        }
+
         if (mCallback != null) {
             mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
         } else {
@@ -430,6 +443,11 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     private void markAsNotRecommendChannel(String feedbackToken2) {
+        // SmartTube-JL: also persist locally so the channel is filtered from future home feeds.
+        if (mVideo != null && mVideo.getAuthor() != null) {
+            BlockedChannelData.instance(getContext()).addChannel(mVideo.channelId, mVideo.getAuthor());
+        }
+
         mNotInterestedAction = mMediaItemService.markAsNotInterestedObserve(feedbackToken2)
                 .subscribe(
                         var -> {},
@@ -980,6 +998,17 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mSubscribeAction = RxHelper.execute(observable);
 
         video.isSubscribed = !video.isSubscribed;
+
+        // SmartTube-JL: keep the local subscribed-channel cache in sync so subscribed
+        // channels can be filtered out of the regular home recommendations.
+        if (!Helpers.allNulls(video.channelId)) {
+            SubscribedChannelCache cache = SubscribedChannelCache.instance(getContext());
+            if (video.isSubscribed) {
+                cache.add(video.channelId);
+            } else {
+                cache.remove(video.channelId);
+            }
+        }
 
         if (!video.isSubscribed && mCallback != null) {
             mCallback.onItemAction(video, VideoMenuCallback.ACTION_UNSUBSCRIBE);

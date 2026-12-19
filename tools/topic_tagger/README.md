@@ -66,8 +66,23 @@ export GEMINI_API_KEY="你的key"          # 只从环境变量读，禁止硬�
 python3 tag_channels.py \
   --in channels.json \
   --out channel_topics.txt \
-  --model gemini-3.5-flash-lite           # 以控制台实际可用模型为准
+  --model gemini-flash-lite-latest        # 稳定别名，自动指向最新 flash-lite
 ```
+
+### 通过代理出海（出口 IP 不在支持地区时）
+
+脚本底层用 `urllib`，会自动读取标准 `HTTPS_PROXY` 环境变量。若你有一个合规的海外 HTTP/SOCKS 代理，直接注入即可，无需改代码：
+
+```bash
+export HTTPS_PROXY="http://127.0.0.1:10809"   # 或 socks5://host:port
+export GEMINI_API_KEY="你的key"
+python3 tag_channels.py --in channels.json --out channel_topics.txt \
+  --model gemini-flash-lite-latest
+```
+
+- VLESS / Trojan / SS 等协议需先在本机跑一个客户端（如 Xray-core）转成 HTTP/SOCKS 代理，再把其监听地址填给 `HTTPS_PROXY`。
+- 若代理出口证书被中间设备替换导致 TLS 校验失败，用支持 `allowInsecure` 的客户端版本处理；**key 与代理凭证都只从环境变量读取，绝不写入仓库**。
+- 实测：沙箱出口经 VLESS→HTTP 代理转为美国出口后，Gemini 调用正常；长连接偶发 `RemoteDisconnected` 时，脚本的退避+断点续跑会跳过已完成批次，重跑即可续上。
 
 ## 步骤④ 内置到 App
 
@@ -100,10 +115,11 @@ python3 tag_channels.py \
 python3 tag_channels.py --offline-demo --out channel_topics.txt
 ```
 
-当前仓库里的 `channel_topics.txt` 即由该模式生成的**示例标签**，仅用于打通链路。
+`--offline-demo` 仅用于验证管线与产物格式。当前仓库里的 `channel_topics.txt` 是**真实标签**：由一份 SmartTube 备份 zip 经 `export_channels.py` 导出 210 个频道，再通过 Gemini（`gemini-flash-lite-latest`）真实打标生成，共 209 个有效频道标签。
 
 ## 已知限制
 
 - 观看历史只含**实际看过的频道**；纯订阅但从未点开的频道不在历史里，需手工补进 `channels.json` 或用 App 备份中的分类订阅数据。
 - 解析依赖 SmartTube 私有字符串格式；若上游升级改变分隔符/字段顺序，需同步调整 `export_channels.py` 的常量与索引。
-- `channel_topics.txt` 需在有 Gemini 权限的地区生成真实标签后替换。
+- `channel_topics.txt` 为一次性快照：新订阅/新观看的频道不会自动进入标签表，需定期用更新的备份 zip 重跑步骤①②并替换。
+- 标签质量依赖受控词表覆盖度；词表里没有的主题（如非常冷门的垂类）会被归到最接近的标签或漏标，可按实际内容调整 `TOPIC_VOCAB` 并递增 `schema_version` 全量重跑。

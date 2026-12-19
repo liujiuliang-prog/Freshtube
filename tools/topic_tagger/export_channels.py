@@ -7,18 +7,19 @@
 本脚本解析其中的观看历史，自动提取出现过的频道，生成 channels.json，
 直接喂给 tag_channels.py 打标。全程离线、不联网、不需要 AI key。
 
-数据来源与格式（依据 SmartTube 源码）：
-  * 备份 zip 内 shared_prefs/*.xml（SharedPreferences XML）
-  * 观看历史 key: <profile>_state_updater_data 或 state_updater_data
-    (AppPrefs.STATE_UPDATER_DATA = "state_updater_data"; getProfileKey 加 profile 前缀)
-  * 值编码 (Helpers.merge/split, 无转义, 固定分隔符):
+数据来源与格式（依据 SmartTube 源码与真实备份样本）：
+  * 观看历史：备份 zip 内 files/app_prefs/<profile>_state_updater_data（独立文件，
+    非 SharedPreferences XML）。anonymous 账号为 anonymous_state_updater_data。
+  * 文件编码 (Helpers.merge/split, 无转义, 固定分隔符):
       state_updater_data = state &si; state &si; ...        (VideoStateService.DELIM)
       state = videoStr &sf; positionMs &sf; durationMs &sf; speed   (State.DELIM)
       videoStr = f0 &vi; f1 &vi; ... &vi; f22              (Helpers.OBJ_DELIM)
         Video 字段索引 (Video.toString / fromString):
           [2]=title  [6]=channelId  [14]=secondTitle(频道名)  [17]=metadataTitle
-  * 分类订阅（可选）：yt_service_prefs 中 ChannelGroupService 的持久化，
-    本脚本尽力而为地扫描含 channelId 的条目；拿不到不影响主流程。
+  * 兼容：老版本/某些备份把数据放在 shared_prefs/*.xml 的
+    <profile>_state_updater_data string 里，本脚本两者都支持。
+  * 分类订阅（可选）：files/yt_service_prefs/<profile>_channel_group_data，
+    本脚本尽力而为地提取其中的 channelId；拿不到不影响主流程。
 
 用法：
     python3 export_channels.py --zip SmartTubeBackup.zip --out channels.json
@@ -75,10 +76,12 @@ def parse_video_str(video_str):
     if len(parts) < 18:
         parts = parts + [""] * (18 - len(parts))
     channel_id = parts[IDX_CHANNEL_ID].strip()
-    if not channel_id:
+    # 过滤 null / 非法 ID：YouTube channelId 形如 UC + 22 位 base64url
+    if not channel_id or not re.fullmatch(r"UC[\w-]{20,24}", channel_id):
         return None
     # 频道名优先 secondTitle，其次 metadataTitle，最后 title
-    name = parts[IDX_SECOND_TITLE].strip() or parts[IDX_METADATA_TITLE].strip() or parts[IDX_TITLE].strip()
+    raw_name = parts[IDX_SECOND_TITLE].strip() or parts[IDX_METADATA_TITLE].strip() or parts[IDX_TITLE].strip()
+    name = _clean_channel_name(raw_name)
     title = parts[IDX_TITLE].strip()
     return channel_id, name, title
 
@@ -132,23 +135,106 @@ def collect_from_xmls(xml_files):
     return channels
 
 
-def read_backup_zip(zip_path):
-    """读取 zip 内所有 shared_prefs/*.xml，返回 [(文件名, 文本)]。"""
-    xml_files = []
+def read_history_files(zip_path):
+    """读取 zip 内观看历史，返回 [(来源名, 原始值文本)]。
+
+    两个来源：
+      1) files/app_prefs/*_state_updater_data  （真实备份格式，独立文件）
+      2) shared_prefs/*.xml 里的 *_state_updater_data string（老格式兜底）
+    """
+    values = []
     if not os.path.exists(zip_path):
         log("ERROR: zip not found: " + zip_path)
-        return xml_files
+        return values
     with zipfile.ZipFile(zip_path) as zf:
         for info in zf.infolist():
             path = info.filename.replace("\\", "/")
-            # 目标是 shared_prefs 目录下的 xml
-            if "shared_prefs" in path and path.lower().endswith(".xml"):
+            base = os.path.basename(path)
+            # 来源1: files/app_prefs/*_state_updater_data 独立文件
+            if "app_prefs" in path and base.endswith(STATE_KEY_SUFFIX) and not path.endswith("/"):
                 try:
                     text = zf.read(info).decode("utf-8", "ignore")
-                    xml_files.append((os.path.basename(path), text))
+                    if text.strip():
+                        values.append((base, text))
                 except Exception as e:  # noqa: BLE001
                     log("skip {} (read error: {})".format(path, e))
-    return xml_files
+            # 来源2: shared_prefs/*.xml 里的 string（老格式兜底）
+            elif "shared_prefs" in path and path.lower().endswith(".xml"):
+                try:
+                    text = zf.read(info).decode("utf-8", "ignore")
+                    for key, val in extract_string_entries(text).items():
+                        if key.endswith(STATE_KEY_SUFFIX) and val and val.strip():
+                            values.append((base + ":" + key, val))
+                except Exception as e:  # noqa: BLE001
+                    log("skip {} (read error: {})".format(path, e))
+    return values
+
+
+def _clean_channel_name(name):
+    """清洗频道名：去掉 ' • 观看数 • 时间' / '  观看数  时间' 后缀，去掉 null。
+
+    不同 SmartTube 版本/语言的 secondTitle 格式不同：
+      - "频道名 • 12万次观看 • 3天前"（点号分隔）
+      - "频道名  1.6万  21小时前"（空格分隔，含普通空格/不换行空格 U+00A0）
+    """
+    if not name or name == "null":
+        return ""
+    # 点号分隔
+    name = name.split("•")[0]
+    # 空白分隔：用 str.split() 覆盖普通空格、U+00A0、制表符等所有空白
+    parts = name.split()
+    # 若首段之后跟的是"观看数/时间"样式 token，只取频道名部分
+    # 常见观看数字 token: 1.6万 / 12万 / 333万 / 1.2万 / 28.9K 等；时间 token: 3天前/21小时前
+    if len(parts) > 1:
+        kept = [parts[0]]
+        for tok in parts[1:]:
+            # 数字+单位 或 时间词，视为元数据后缀，停止
+            if re.match(r"^[\d.,]+\s*[万亿KkMm]?$", tok) or re.search(r"(前|今天|昨天|周|月|年|小时|分钟|秒)", tok):
+                break
+            kept.append(tok)
+        name = " ".join(kept)
+    name = name.strip()
+    return "" if name == "null" else name
+
+
+def collect_from_channel_groups(zip_path):
+    """从 files/yt_service_prefs/*_channel_group_data 提取分类订阅频道。
+
+    格式（ChannelGroupService）：组间 &sga;，条目间 &sgi;，条目字段间 &ci;。
+    每个频道条目 = 名字 &ci; 图片URL &ci; channelId &ci; null &ci; null &ci; null &ci; -1。
+    解析策略：按 &sgi; 切所有段，含 &ci; 的段取 ci[0]=名字、ci[2]=channelId。
+    尽力而为，解析失败不影响主流程。
+    """
+    channels = {}
+    if not os.path.exists(zip_path):
+        return channels
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            for info in zf.infolist():
+                path = info.filename.replace("\\", "/")
+                base = os.path.basename(path)
+                if "yt_service_prefs" not in path or not base.endswith("channel_group_data"):
+                    continue
+                text = zf.read(info).decode("utf-8", "ignore")
+                found = 0
+                for seg in text.split("&sgi;"):
+                    if "&ci;" not in seg:
+                        continue
+                    fields = seg.split("&ci;")
+                    # 过滤掉开头粘连的组名/%AR%/&sga; 元数据，定位 (name, channelId) 对
+                    for i in range(len(fields) - 2):
+                        name = _clean_channel_name(fields[i].strip())
+                        cid = fields[i + 2].strip()
+                        if re.fullmatch(r"UC[\w-]{20,24}", cid):
+                            entry = channels.setdefault(cid, {"title": "", "titles": []})
+                            if not entry["title"] and name:
+                                entry["title"] = name
+                            found += 1
+                            break  # 一个条目只取一对，处理下一个 &sgi; 段
+                log("{}: extracted {} subscribed channels".format(base, found))
+    except Exception as e:  # noqa: BLE001
+        log("channel_group parse skipped: {}".format(e))
+    return channels
 
 
 def load_existing(path):
@@ -173,14 +259,13 @@ def write_channels(path, channels):
     out = {"channels": []}
     for cid in sorted(channels.keys()):
         data = channels[cid]
+        title = _clean_channel_name(data.get("title", "")) or cid
         # description 字段供打标兜底：拼接频道名 + 样例标题
-        desc_parts = []
-        if data.get("title"):
-            desc_parts.append(data["title"])
+        desc_parts = [title]
         desc_parts.extend(data.get("titles", []))
         out["channels"].append({
             "channelId": cid,
-            "title": data.get("title") or cid,
+            "title": title,
             "description": " | ".join(desc_parts),
         })
     with open(path, "w", encoding="utf-8") as f:
@@ -195,12 +280,44 @@ def main():
     ap.add_argument("--merge", help="existing channels.json to merge (incremental)")
     args = ap.parse_args()
 
-    xml_files = read_backup_zip(args.zip)
-    if not xml_files:
-        log("no shared_prefs XML found in zip. Is this a SmartTube backup?")
+    history_values = read_history_files(args.zip)
+    if not history_values:
+        log("no *_state_updater_data found in zip. Is this a SmartTube backup?")
         return 1
 
-    channels = collect_from_xmls(xml_files)
+    channels = {}
+    for source, value in history_values:
+        states = value.split(DELIM_STATE)
+        found = 0
+        for state in states:
+            if not state:
+                continue
+            fields = state.split(DELIM_FIELD)
+            parsed = parse_video_str(fields[0] if fields else "")
+            if not parsed:
+                continue
+            cid, name, title = parsed
+            found += 1
+            entry = channels.setdefault(cid, {"title": name, "titles": []})
+            if not entry["title"] and name:
+                entry["title"] = name
+            if title and title not in entry["titles"] and len(entry["titles"]) < 3:
+                entry["titles"].append(title)
+        log("{}: {} states -> {} total channels".format(source, found, len(channels)))
+
+    # 分类订阅频道（补充：没看过但订阅了的频道；其名字也更干净，优先采用）
+    subscribed = collect_from_channel_groups(args.zip)
+    added = 0
+    for cid, data in subscribed.items():
+        if cid not in channels:
+            channels[cid] = data
+            added += 1
+        elif data.get("title") and channels[cid].get("title") in ("", cid):
+            # 历史里是无名/脏名，用订阅里的干净名字补上
+            channels[cid]["title"] = data["title"]
+    if added:
+        log("added {} subscribed channels not present in history".format(added))
+
     if args.merge:
         existing = load_existing(args.merge)
         for cid, data in existing.items():

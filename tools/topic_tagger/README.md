@@ -128,20 +128,23 @@ python3 tag_channels.py --offline-demo --out channel_topics.txt
 
 ## 附：首页推荐时机规则（P2，客户端运行时）
 
-与上面的离线打标（P1，构建期）不同，P2 是 `HomeFeedFilter` 在首页渲染前的**纯本地**时机过滤，无网络、无 AI、无 key。实现见 `RecommendTimingData`（prefs）与 `HomeFeedFilter` 规则 8/9。
+与上面的离线打标（P1，构建期）不同，P2 是 `HomeFeedFilter` 在首页渲染前的**纯本地**过滤，无网络、无 AI、无 key。实现见 `RecommendTimingData`（prefs）与 `HomeFeedFilter` 规则 8/9/10。
 
 | 规则 | 行为 | 默认参数 | 配置项 |
 |---|---|---|---|
 | 时效性（鉴赏期） | 视频发布超过 N 天不再推荐；发布时间未知则**保留**（不误杀） | N = 30 天 | `setAppreciationDays` / `setFreshnessEnabled` |
 | 睡眠内容夜间限定 | 标题/作者命中睡眠关键词（助眠/入睡/sleep/白噪音/ASMR 等）时，仅在夜间窗口推荐 | 21:00–次日 07:00 | `setNightStartHour`/`setNightEndHour`/`setSleepNightEnabled`/`setSleepKeywords` |
+| 偏好语言（规则10） | 标题文字语言与用户语言明确不符时不推荐；识别不出/歧义则**保留** | 开启 | `setLangFilterEnabled` |
 
 实现要点：
 
 - 发布时间优先取 `MediaItem.getPublishedDate()`（unix ms，RSS 场景有值）；首页推荐流该值常为 0，回退解析 `getProductionDate()` 的相对时间文本（`3天前` / `3 days ago` / `3日前` / `1か月前` 等中英日格式）。解析不出返回 -1，规则**放过**该视频。
 - 夜间窗口支持跨午夜（start > end）；`Calendar.HOUR_OF_DAY` 取设备本地时间。
-- 两条规则在**去重与频道/主题限次之前**执行，被过滤的视频不占用任何配额。
+- 三条规则在**去重与频道/主题限次之前**执行，被过滤的视频不占用任何配额。
 - 参数通过 `AppPrefs` 持久化，带默认值；目前无设置 UI，后续可在设置页调用 `RecommendTimingData.instance(ctx).setXxx()` 暴露给用户。
-- 单测：`RecommendTimingDataTest`（相对时间解析、跨午夜时段、睡眠关键词），纯 JVM 运行。
+- 单测：`RecommendTimingDataTest`（相对时间解析、跨午夜时段、睡眠关键词、语言检测/匹配），纯 JVM 运行。
+
+**偏好语言规则局限（重要）**：首页推荐列表 API **不返回视频语言字段**（音轨/字幕语言只在点开播放、单独请求 `VideoInfo` 后才有，逐条请求会拖垮首页）。因此规则10 只能用**标题文字的 Unicode 区块**做启发式判断：假名→日语、谚文→韩语、汉字（无假名）→中文、纯拉丁字母→`latin`。为减少误杀，采取保守策略：标题识别不出（纯数字/符号）、用户语言未设置、拉丁语系标题（无法区分 en/de/fr）、日语用户遇到纯汉字标题——一律**保留**。该规则仅作用于首页推荐，订阅/搜索不受影响。
 
 > 注意：这些是产品规则默认值，非大厂官方规范；鉴赏期与夜间时段按当前需求设定，可随时调整。
 

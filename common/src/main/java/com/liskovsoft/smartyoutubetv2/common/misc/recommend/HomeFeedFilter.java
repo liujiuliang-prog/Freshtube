@@ -8,8 +8,10 @@ import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
@@ -49,6 +51,11 @@ import java.util.Set;
  *  9. Sleep content at night only: drop sleep/ASMR/white-noise style videos
  *     outside the night window (default 21:00–07:00). Both run BEFORE the
  *     de-dup / frequency-cap counters so filtered videos don't consume slots.
+ * 10. Preferred language: drop videos whose title script clearly differs from the
+ *     user's preferred language (audio/subtitle language, else system locale).
+ *     The feed API has no language field, so this is a conservative title-script
+ *     heuristic: unknown/ambiguous titles are kept; Latin scripts are never filtered.
+ *     Also runs before de-dup / frequency caps.
  *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
  */
@@ -70,6 +77,7 @@ public class HomeFeedFilter {
         final Set<String> subscribedIds = collectSubscribedIds(context);
         final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
         final RecommendTimingData timingData = RecommendTimingData.instance(context);
+        final String userLang = resolveUserLanguage(context);
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
@@ -83,7 +91,7 @@ public class HomeFeedFilter {
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
                     blockedTopics, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts, timingData));
+                    topicTable, topicCounts, timingData, userLang));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -98,7 +106,8 @@ public class HomeFeedFilter {
                                       Map<String, Integer> channelCounts,
                                       ChannelTopicTable topicTable,
                                       Map<String, Integer> topicCounts,
-                                      RecommendTimingData timingData) {
+                                      RecommendTimingData timingData,
+                                      String userLang) {
         if (item == null) {
             return true;
         }
@@ -139,6 +148,14 @@ public class HomeFeedFilter {
             return true;
         }
 
+        // Rule 10 (P2): preferred language — drop videos whose title script clearly
+        // differs from the user's language. Runs before de-dup/caps so filtered
+        // videos don't consume any slot.
+        if (timingData != null && timingData.isLangFilterEnabled()
+                && timingData.isLanguageMismatch(item, userLang)) {
+            return true;
+        }
+
         // Rule 5: global video-id de-duplication
         if (!Helpers.allNulls(videoId)) {
             if (seenVideoIds.contains(videoId)) {
@@ -171,6 +188,23 @@ public class HomeFeedFilter {
         }
 
         return false;
+    }
+
+    /**
+     * Resolve the user's preferred language code (ISO 639-1) for the language rule.
+     * Priority: explicit audio language -> subtitle language -> system locale.
+     * An empty value means "original/auto" and is treated as unset.
+     */
+    private static String resolveUserLanguage(Context context) {
+        PlayerData playerData = PlayerData.instance(context);
+        String lang = playerData != null ? playerData.getAudioLanguage() : null;
+        if (lang == null || lang.isEmpty()) {
+            lang = playerData != null ? playerData.getSubtitleLanguage() : null;
+        }
+        if (lang == null || lang.isEmpty()) {
+            lang = LocaleUtility.getCurrentLanguage(context);
+        }
+        return RecommendTimingData.normalizeLang(lang);
     }
 
     private static Set<String> collectWatchedIds(Context context) {

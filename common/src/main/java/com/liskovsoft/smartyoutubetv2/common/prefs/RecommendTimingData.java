@@ -40,12 +40,14 @@ public class RecommendTimingData {
     private static final String KEY_NIGHT_START = "recommend_night_start_hour";
     private static final String KEY_NIGHT_END = "recommend_night_end_hour";
     private static final String KEY_SLEEP_KEYWORDS = "recommend_sleep_keywords";
+    private static final String KEY_LANG_FILTER_ENABLED = "recommend_lang_filter_enabled";
 
     private static final boolean DEFAULT_FRESHNESS_ENABLED = true;
     private static final int DEFAULT_APPRECIATION_DAYS = 30;
     private static final boolean DEFAULT_SLEEP_NIGHT_ENABLED = true;
     private static final int DEFAULT_NIGHT_START = 21;
     private static final int DEFAULT_NIGHT_END = 7;
+    private static final boolean DEFAULT_LANG_FILTER_ENABLED = true;
 
     private static final String[] DEFAULT_SLEEP_KEYWORDS = {
             "助眠", "入睡", "睡眠", "失眠", "催眠", "白噪音", "白噪声", "安眠", "睡前",
@@ -127,6 +129,14 @@ public class RecommendTimingData {
         mPrefs.putString(KEY_SLEEP_KEYWORDS, Helpers.mergeData(keywords, null));
     }
 
+    public boolean isLangFilterEnabled() {
+        return mPrefs.getBoolean(KEY_LANG_FILTER_ENABLED, DEFAULT_LANG_FILTER_ENABLED);
+    }
+
+    public void setLangFilterEnabled(boolean enabled) {
+        mPrefs.putBoolean(KEY_LANG_FILTER_ENABLED, enabled);
+    }
+
     // ---- Runtime decisions ----
 
     /** True when the given video is older than the appreciation period. */
@@ -146,6 +156,17 @@ public class RecommendTimingData {
     public boolean isNightNow() {
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         return isNightHour(hour, getNightStartHour(), getNightEndHour());
+    }
+
+    /**
+     * True when a video's title language clearly differs from the user's preferred language.
+     * Conservative: unknown / ambiguous titles are kept (see isLanguageAllowed).
+     */
+    public boolean isLanguageMismatch(MediaItem item, String userLang) {
+        if (item == null) {
+            return false;
+        }
+        return !isLanguageAllowed(item.getTitle(), userLang);
     }
 
     private int publishedAgeDays(MediaItem item) {
@@ -254,6 +275,91 @@ public class RecommendTimingData {
      * Whether hour is inside the night window. Handles windows spanning midnight
      * (e.g. start=21, end=7). If start==end the window is treated as full day.
      */
+    /**
+     * Guess the language of a video title from its script (Unicode blocks). This is a
+     * deliberately conservative heuristic used only for home-feed filtering, since the
+     * feed API carries no language field (audio/subtitle language needs a separate
+     * VideoInfo request per video, which is too costly at render time).
+     *
+     * <p>Returns ISO 639-1-ish codes: "ja" (kana present), "ko" (Hangul), "zh" (Han
+     * without kana), "latin" (Latin letters only), or null when there is no usable
+     * signal (empty / digits / symbols only).</p>
+     */
+    public static String detectLanguageFromTitle(String title) {
+        if (Helpers.allNulls(title)) {
+            return null;
+        }
+        boolean han = false, kana = false, hangul = false, latin = false;
+        for (int i = 0; i < title.length(); i++) {
+            char c = title.charAt(i);
+            if (c >= 0x3040 && c <= 0x30ff) {
+                kana = true;                       // Hiragana + Katakana
+            } else if (c >= 0xac00 && c <= 0xd7af || c >= 0x1100 && c <= 0x11ff) {
+                hangul = true;                     // Hangul syllables + Jamo
+            } else if (c >= 0x4e00 && c <= 0x9fff || c >= 0x3400 && c <= 0x4dbf) {
+                han = true;                        // CJK Unified Ideographs (+ ext A)
+            } else if (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+                latin = true;
+            }
+        }
+        // Kana is the strongest signal: Japanese always contains kana; Han-only may be zh or ja.
+        if (kana) {
+            return "ja";
+        }
+        if (hangul) {
+            return "ko";
+        }
+        if (han) {
+            return "zh";
+        }
+        if (latin) {
+            return "latin";
+        }
+        return null; // no usable signal
+    }
+
+    /**
+     * Whether a title's language is acceptable for the user. Conservative on purpose:
+     * - unknown title language (null) -> keep
+     * - no/empty user language -> keep
+     * - Latin-script title -> keep for any Latin-script user language (can't tell en/de/fr apart)
+     * - Han title -> keep for Japanese users too (Japanese uses Han; only kana is decisive)
+     * - otherwise keep only when the detected code matches the user language.
+     */
+    public static boolean isLanguageAllowed(String title, String userLang) {
+        String detected = detectLanguageFromTitle(title);
+        if (detected == null) {
+            return true;
+        }
+        String lang = normalizeLang(userLang);
+        if (lang == null) {
+            return true;
+        }
+        if ("latin".equals(detected)) {
+            // Latin alphabet is shared by many languages; never filter on it.
+            return true;
+        }
+        if ("zh".equals(detected) && "ja".equals(lang)) {
+            // Japanese titles may be Han-only; keep for Japanese users.
+            return true;
+        }
+        return detected.equals(lang);
+    }
+
+    /** Normalize a locale/language string to a lowercase ISO 639-1 two-letter code. */
+    public static String normalizeLang(String lang) {
+        if (Helpers.allNulls(lang)) {
+            return null;
+        }
+        String s = lang.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+        if (s.isEmpty() || "und".equals(s)) {
+            return null;
+        }
+        int dash = s.indexOf('-');
+        String code = dash > 0 ? s.substring(0, dash) : s;
+        return code.length() >= 2 ? code.substring(0, 2) : null;
+    }
+
     /**
      * Whether a video should be treated as "already watched" when the user presses
      * "Not interested". Mirrors VideoGroup.isWatchedSuggestion: a video is considered

@@ -90,6 +90,57 @@ public class RecommendTimingDataTest {
     }
 
     @Test
+    public void detectLanguageFromTitle_scripts() {
+        assertEquals("zh", RecommendTimingData.detectLanguageFromTitle("今日新闻播报"));
+        assertEquals("zh", RecommendTimingData.detectLanguageFromTitle("美食教程 第3期"));
+        assertEquals("ja", RecommendTimingData.detectLanguageFromTitle("日本語の動画です"));
+        assertEquals("ja", RecommendTimingData.detectLanguageFromTitle("カタカナと漢字"));
+        assertEquals("ja", RecommendTimingData.detectLanguageFromTitle("这才是汉字但有个あ")); // Han + kana -> ja
+        assertEquals("ko", RecommendTimingData.detectLanguageFromTitle("한국어 비디오"));
+        assertEquals("latin", RecommendTimingData.detectLanguageFromTitle("English tutorial video"));
+        assertEquals("latin", RecommendTimingData.detectLanguageFromTitle("Deutschland Berlin"));
+        assertEquals(null, RecommendTimingData.detectLanguageFromTitle("12345 67890"));
+        assertEquals(null, RecommendTimingData.detectLanguageFromTitle("!!! ???"));
+        assertEquals(null, RecommendTimingData.detectLanguageFromTitle(""));
+        assertEquals(null, RecommendTimingData.detectLanguageFromTitle(null));
+    }
+
+    @Test
+    public void normalizeLang_localeVariants() {
+        assertEquals("zh", RecommendTimingData.normalizeLang("zh"));
+        assertEquals("zh", RecommendTimingData.normalizeLang("zh_CN"));
+        assertEquals("zh", RecommendTimingData.normalizeLang("zh-Hans"));
+        assertEquals("en", RecommendTimingData.normalizeLang("EN_us"));
+        assertEquals("ja", RecommendTimingData.normalizeLang("ja"));
+        assertEquals(null, RecommendTimingData.normalizeLang(""));
+        assertEquals(null, RecommendTimingData.normalizeLang(null));
+        assertEquals(null, RecommendTimingData.normalizeLang("und"));
+    }
+
+    @Test
+    public void isLanguageAllowed_conservativeMatching() {
+        // Chinese user: Chinese kept, others dropped
+        assertTrue(RecommendTimingData.isLanguageAllowed("今日新闻", "zh"));
+        assertTrue(RecommendTimingData.isLanguageAllowed("English news today", "zh")); // latin always kept
+        assertFalse(RecommendTimingData.isLanguageAllowed("한국어 뉴스", "zh"));
+        assertFalse(RecommendTimingData.isLanguageAllowed("日本語のニュース", "zh"));
+
+        // Japanese user: kana and Han-only both kept (Japanese uses Han)
+        assertTrue(RecommendTimingData.isLanguageAllowed("日本語ニュース", "ja"));
+        assertTrue(RecommendTimingData.isLanguageAllowed("漢字だけのタイトル", "ja"));
+        assertFalse(RecommendTimingData.isLanguageAllowed("한국어", "ja"));
+
+        // Latin titles always kept for any user (can't distinguish en/de/fr)
+        assertTrue(RecommendTimingData.isLanguageAllowed("Hello world", "de"));
+        assertTrue(RecommendTimingData.isLanguageAllowed("Bonjour le monde", "en"));
+
+        // Unknown title language or user language -> keep (no false drops)
+        assertTrue(RecommendTimingData.isLanguageAllowed("12345", "zh"));
+        assertTrue(RecommendTimingData.isLanguageAllowed("今日新闻", null));
+        assertTrue(RecommendTimingData.isLanguageAllowed("今日新闻", ""));
+    }
+
+    @Test
     public void containsSleepKeyword_caseInsensitiveAndCjk() {
         List<String> kws = Arrays.asList("助眠", "入睡", "sleep", "white noise", "asmr");
         assertTrue(RecommendTimingData.containsSleepKeyword("快速入睡 guides", kws));

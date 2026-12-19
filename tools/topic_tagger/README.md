@@ -144,3 +144,13 @@ python3 tag_channels.py --offline-demo --out channel_topics.txt
 - 单测：`RecommendTimingDataTest`（相对时间解析、跨午夜时段、睡眠关键词），纯 JVM 运行。
 
 > 注意：这些是产品规则默认值，非大厂官方规范；鉴赏期与夜间时段按当前需求设定，可随时调整。
+
+### 过滤词与屏蔽频道的作用域
+
+| 功能 | 存储 | 作用域 | 管理入口 |
+|---|---|---|---|
+| 过滤词（关键词） | `BlockedTopicData` | **仅首页推荐**：`HomeFeedFilter` 规则3 匹配标题/作者；订阅、搜索不受影响 | 设置 → 常规 → `Manage filtered words`：可手动添加/删除任意关键词；视频菜单"不感兴趣"也会把作者/标题加入该词表 |
+| 屏蔽频道 | `BlockedChannelData` | **全局**：`VideoGroup.add()`（首页/订阅/搜索/频道/历史通用）+ 首页规则2 + 播放页连播，被屏蔽频道在所有页面隐藏 | 视频菜单"屏蔽频道"；设置 → 侧栏分区可显示"已屏蔽频道"页 |
+
+- 过滤词命中判断为**子串匹配**（大小写不敏感），关键词越短越容易命中，添加时留意。
+- 屏蔽频道按 SmartTube 既有行为"频道永不显示"处理，历史页同样隐藏；无需改动历史加载逻辑（`appendLocalHistory` 也走 `VideoGroup.add()`）。

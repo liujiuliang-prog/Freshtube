@@ -13,10 +13,12 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoSt
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +60,13 @@ import java.util.Set;
  *     Also runs before de-dup / frequency caps.
  *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
+ *
+ * FreshQueue ranking engine (spec v0.1): after the hard filters above, every row
+ * is re-scored and re-ordered by {@link FeedRankingEngine} using local persisted
+ * state ({@link RecommendStateData}). This adds de-dup/anti-flood, evergreen vs
+ * time-sensitive freshness tiers, and one-shot search-intent weighting — all
+ * computed locally with zero server cost. Hard-filtered entries are removed first
+ * so they don't consume ranking slots.
  */
 public class HomeFeedFilter {
     private static final int MAX_CHANNEL_PER_HOME = 2;
@@ -95,6 +104,89 @@ public class HomeFeedFilter {
 
             return items.isEmpty(); // remove the row if nothing survived
         });
+
+        // FreshQueue: rank each surviving row with the local scoring engine.
+        rankRows(context, mediaGroups, topicTable);
+    }
+
+    /**
+     * Re-order each row's items with the local ranking engine. Adapt MediaItem to
+     * the Android-free RankedVideo, hydrate persisted engagement state, run the
+     * pipeline, then write the items back in ranked order.
+     */
+    private static void rankRows(Context context, List<MediaGroup> mediaGroups, ChannelTopicTable topicTable) {
+        if (mediaGroups == null || mediaGroups.isEmpty()) {
+            return;
+        }
+        RecommendStateData stateData = RecommendStateData.instance(context);
+        FeedRankingEngine.Config cfg = stateData.getConfig();
+        long now = System.currentTimeMillis();
+
+        for (MediaGroup group : mediaGroups) {
+            if (group == null) {
+                continue;
+            }
+            List<MediaItem> items = group.getMediaItems();
+            if (items == null || items.size() < 2) {
+                continue; // nothing to re-order
+            }
+
+            Map<String, MediaItem> byId = new HashMap<>();
+            List<RankedVideo> videos = new ArrayList<>();
+            for (MediaItem item : items) {
+                RankedVideo v = toRankedVideo(item, topicTable, now);
+                if (v == null) {
+                    continue;
+                }
+                stateData.applyState(v);
+                byId.put(v.id, item);
+                videos.add(v);
+            }
+
+            List<RankedVideo> ranked = FeedRankingEngine.rank(videos, now, cfg);
+            if (ranked.size() != items.size()) {
+                continue; // safety: never drop content here, only re-order
+            }
+
+            List<MediaItem> reordered = new ArrayList<>(items.size());
+            for (RankedVideo v : ranked) {
+                MediaItem item = byId.get(v.id);
+                if (item != null) {
+                    reordered.add(item);
+                }
+            }
+            if (reordered.size() == items.size()) {
+                // The list returned by getMediaItems() is mutable (shouldDrop already
+                // removes from it), so re-order in place instead of using a setter.
+                items.clear();
+                items.addAll(reordered);
+            }
+        }
+    }
+
+    /** Convert a MediaItem into a RankedVideo. Returns null for items without a video id. */
+    private static RankedVideo toRankedVideo(MediaItem item, ChannelTopicTable topicTable, long now) {
+        if (item == null) {
+            return null;
+        }
+        String videoId = item.getVideoId();
+        if (Helpers.allNulls(videoId)) {
+            return null;
+        }
+        RankedVideo v = new RankedVideo(videoId);
+        v.author = item.getChannelId();
+        if (Helpers.allNulls(v.author)) {
+            v.author = item.getAuthor();
+        }
+        v.title = item.getTitle();
+        v.publishedAt = item.getPublishedDate() > 0 ? item.getPublishedDate() : -1;
+        v.duration = item.getDurationMs() > 0 ? item.getDurationMs() / 1000L : 0L;
+        v.source = RankedVideo.SOURCE_RECOMMENDED;
+        v.ingestedAt = now;
+
+        List<String> topics = topicTable != null ? topicTable.getTopics(item.getChannelId()) : null;
+        v.isEvergreen = FeedRankingEngine.isEvergreen(v.title, null, topics);
+        return v;
     }
 
     private static boolean shouldDrop(MediaItem item,

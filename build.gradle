@@ -67,4 +67,21 @@ allprojects {
         //     substitute module('androidx.leanback:leanback') using project(':leanback-1.0.0')
         // }
     }
+
+    // FreshQueue: ensure every Android module that declares the "default" flavor
+    // dimension also exposes an stplay flavor. This covers git submodules
+    // (youtubeapi, appupdatechecker2) whose build files we must not modify.
+    // Idempotent: modules that already declare stplay are left untouched.
+    plugins.withId('com.android.library') {
+        androidComponents.finalizeDsl {
+            if (android.productFlavors.findByName('ststable') != null &&
+                    android.productFlavors.findByName('stplay') == null) {
+                android.productFlavors.create('stplay')
+            }
+            // youtubeapi (a git submodule) needs the same j2v8 dependency as ststable.
+            if (project.name == 'youtubeapi') {
+                dependencies.add('stplayImplementation', project(':j2v8'))
+            }
+        }
+    }
 }

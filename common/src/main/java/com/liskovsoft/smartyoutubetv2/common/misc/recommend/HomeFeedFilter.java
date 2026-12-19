@@ -35,10 +35,18 @@ import java.util.Set;
  *  5. Global video-id de-duplication across all rows
  *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed
  *
+ * P1 rule (added on top, purely local):
+ *  7. Cross-channel semantic de-dup: cap each offline-tagged topic to at most
+ *     MAX_TOPIC_PER_HOME videos across the whole home feed. Videos from different
+ *     channels that share the same topic tag (e.g. multiple uploads of the same
+ *     artist) are therefore limited together. Uses ChannelTopicTable (pre-generated,
+ *     no AI / no network / no key at runtime).
+ *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
  */
 public class HomeFeedFilter {
     private static final int MAX_CHANNEL_PER_HOME = 2;
+    private static final int MAX_TOPIC_PER_HOME = 3;
 
     /**
      * Apply all P0 rules to the home feed in place.
@@ -52,9 +60,11 @@ public class HomeFeedFilter {
         final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
         final Set<String> subscribedIds = collectSubscribedIds(context);
+        final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
+        final Map<String, Integer> topicCounts = new HashMap<>();
 
         Helpers.removeIf(mediaGroups, mediaGroup -> {
             List<MediaItem> items = mediaGroup != null ? mediaGroup.getMediaItems() : null;
@@ -63,7 +73,8 @@ public class HomeFeedFilter {
             }
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
-                    blockedTopics, subscribedIds, seenVideoIds, channelCounts));
+                    blockedTopics, subscribedIds, seenVideoIds, channelCounts,
+                    topicTable, topicCounts));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -75,7 +86,9 @@ public class HomeFeedFilter {
                                       BlockedTopicData blockedTopics,
                                       Set<String> subscribedIds,
                                       Set<String> seenVideoIds,
-                                      Map<String, Integer> channelCounts) {
+                                      Map<String, Integer> channelCounts,
+                                      ChannelTopicTable topicTable,
+                                      Map<String, Integer> topicCounts) {
         if (item == null) {
             return true;
         }
@@ -120,6 +133,20 @@ public class HomeFeedFilter {
                 return true;
             }
             channelCounts.put(channelId, count + 1);
+        }
+
+        // Rule 7: cross-channel topic frequency cap (P1 semantic de-dup).
+        // Videos from different channels sharing a primary topic are capped together.
+        // Only count the primary topic to avoid one video consuming several topic slots.
+        if (topicTable != null && !topicTable.isEmpty()) {
+            String primaryTopic = topicTable.getPrimaryTopic(channelId);
+            if (!Helpers.allNulls(primaryTopic)) {
+                int topicCount = topicCounts.containsKey(primaryTopic) ? topicCounts.get(primaryTopic) : 0;
+                if (topicCount >= MAX_TOPIC_PER_HOME) {
+                    return true;
+                }
+                topicCounts.put(primaryTopic, topicCount + 1);
+            }
         }
 
         return false;

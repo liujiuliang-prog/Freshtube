@@ -1,0 +1,12 @@
+# SmartTube-JL channel topic tags
+# schema_version=1
+# format: channelId<TAB>topic1,topic2,...
+UCdemo_code01	Programming,教育,科技
+UCdemo_doc01	纪录片,历史
+UCdemo_game01	游戏,游戏解说,搞笑
+UCdemo_jpop01	日本流行音乐,J-Pop,音乐
+UCdemo_live01	音乐现场,摇滚,音乐
+UCdemo_movie01	影视解说,电影
+UCdemo_ozaki01	尾崎丰,J-Pop,音乐
+UCdemo_ozaki02	尾崎丰,J-Pop,音乐现场
+UCdemo_tech01	科技,数码,知识

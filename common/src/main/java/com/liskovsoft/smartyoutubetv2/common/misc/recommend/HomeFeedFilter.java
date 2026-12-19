@@ -11,6 +11,7 @@ import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
@@ -42,6 +43,13 @@ import java.util.Set;
  *     artist) are therefore limited together. Uses ChannelTopicTable (pre-generated,
  *     no AI / no network / no key at runtime).
  *
+ * P2 rules (timing, purely local, configurable via RecommendTimingData):
+ *  8. Freshness: drop videos published longer than the appreciation period
+ *     (default 30 days) ago. Unknown publication date is kept (no false drops).
+ *  9. Sleep content at night only: drop sleep/ASMR/white-noise style videos
+ *     outside the night window (default 21:00–07:00). Both run BEFORE the
+ *     de-dup / frequency-cap counters so filtered videos don't consume slots.
+ *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
  */
 public class HomeFeedFilter {
@@ -61,6 +69,7 @@ public class HomeFeedFilter {
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
         final Set<String> subscribedIds = collectSubscribedIds(context);
         final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
+        final RecommendTimingData timingData = RecommendTimingData.instance(context);
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
@@ -74,7 +83,7 @@ public class HomeFeedFilter {
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
                     blockedTopics, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts));
+                    topicTable, topicCounts, timingData));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -88,7 +97,8 @@ public class HomeFeedFilter {
                                       Set<String> seenVideoIds,
                                       Map<String, Integer> channelCounts,
                                       ChannelTopicTable topicTable,
-                                      Map<String, Integer> topicCounts) {
+                                      Map<String, Integer> topicCounts,
+                                      RecommendTimingData timingData) {
         if (item == null) {
             return true;
         }
@@ -115,6 +125,17 @@ public class HomeFeedFilter {
 
         // Rule 4: subscribed channel
         if (!Helpers.allNulls(channelId) && subscribedIds.contains(channelId)) {
+            return true;
+        }
+
+        // Rule 8 (P2): freshness — drop videos past the appreciation period.
+        // Runs before de-dup/caps so expired videos don't consume any slot.
+        if (timingData != null && timingData.isFreshnessEnabled() && timingData.isExpired(item)) {
+            return true;
+        }
+
+        // Rule 9 (P2): sleep content is only recommended during the night window.
+        if (timingData != null && timingData.isSleepNightEnabled() && timingData.isSleepOutsideNight(item)) {
             return true;
         }
 

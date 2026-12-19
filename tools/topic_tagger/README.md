@@ -123,3 +123,24 @@ python3 tag_channels.py --offline-demo --out channel_topics.txt
 - 解析依赖 SmartTube 私有字符串格式；若上游升级改变分隔符/字段顺序，需同步调整 `export_channels.py` 的常量与索引。
 - `channel_topics.txt` 为一次性快照：新订阅/新观看的频道不会自动进入标签表，需定期用更新的备份 zip 重跑步骤①②并替换。
 - 标签质量依赖受控词表覆盖度；词表里没有的主题（如非常冷门的垂类）会被归到最接近的标签或漏标，可按实际内容调整 `TOPIC_VOCAB` 并递增 `schema_version` 全量重跑。
+
+---
+
+## 附：首页推荐时机规则（P2，客户端运行时）
+
+与上面的离线打标（P1，构建期）不同，P2 是 `HomeFeedFilter` 在首页渲染前的**纯本地**时机过滤，无网络、无 AI、无 key。实现见 `RecommendTimingData`（prefs）与 `HomeFeedFilter` 规则 8/9。
+
+| 规则 | 行为 | 默认参数 | 配置项 |
+|---|---|---|---|
+| 时效性（鉴赏期） | 视频发布超过 N 天不再推荐；发布时间未知则**保留**（不误杀） | N = 30 天 | `setAppreciationDays` / `setFreshnessEnabled` |
+| 睡眠内容夜间限定 | 标题/作者命中睡眠关键词（助眠/入睡/sleep/白噪音/ASMR 等）时，仅在夜间窗口推荐 | 21:00–次日 07:00 | `setNightStartHour`/`setNightEndHour`/`setSleepNightEnabled`/`setSleepKeywords` |
+
+实现要点：
+
+- 发布时间优先取 `MediaItem.getPublishedDate()`（unix ms，RSS 场景有值）；首页推荐流该值常为 0，回退解析 `getProductionDate()` 的相对时间文本（`3天前` / `3 days ago` / `3日前` / `1か月前` 等中英日格式）。解析不出返回 -1，规则**放过**该视频。
+- 夜间窗口支持跨午夜（start > end）；`Calendar.HOUR_OF_DAY` 取设备本地时间。
+- 两条规则在**去重与频道/主题限次之前**执行，被过滤的视频不占用任何配额。
+- 参数通过 `AppPrefs` 持久化，带默认值；目前无设置 UI，后续可在设置页调用 `RecommendTimingData.instance(ctx).setXxx()` 暴露给用户。
+- 单测：`RecommendTimingDataTest`（相对时间解析、跨午夜时段、睡眠关键词），纯 JVM 运行。
+
+> 注意：这些是产品规则默认值，非大厂官方规范；鉴赏期与夜间时段按当前需求设定，可随时调整。

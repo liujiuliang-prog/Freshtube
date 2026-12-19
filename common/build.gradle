@@ -25,6 +25,10 @@ android {
         // More info: http://myhexaville.com/2017/03/10/android-multidex/
         // Additionally, you should extend your application from MultiDexApplication
         multiDexEnabled = true
+
+        // FreshQueue: feature gates. stplay overrides both to false.
+        buildConfigField "boolean", "FEATURE_SPONSOR_BLOCK", "true"
+        buildConfigField "boolean", "FEATURE_DEARROW", "true"
     }
 
     buildTypes {
@@ -48,6 +52,11 @@ android {
         stbeta {}
         ststable {}
         stfdroid {}
+        stplay {
+            // Google Play build: community-only features are compiled off.
+            buildConfigField "boolean", "FEATURE_SPONSOR_BLOCK", "false"
+            buildConfigField "boolean", "FEATURE_DEARROW", "false"
+        }
     }
 }
 

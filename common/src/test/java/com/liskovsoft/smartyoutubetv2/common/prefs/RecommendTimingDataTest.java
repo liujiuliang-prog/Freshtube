@@ -74,6 +74,22 @@ public class RecommendTimingDataTest {
     }
 
     @Test
+    public void isAlreadyWatched_watchedVsNotWatched() {
+        // Not watched: fresh feed item (-1 default) or partially watched
+        assertFalse(RecommendTimingData.isAlreadyWatched(-1f));
+        assertFalse(RecommendTimingData.isAlreadyWatched(0f));
+        assertFalse(RecommendTimingData.isAlreadyWatched(50f));
+        assertFalse(RecommendTimingData.isAlreadyWatched(95f)); // >95, not >=
+
+        // Quickly opened and closed (immediately-closed sentinel)
+        assertTrue(RecommendTimingData.isAlreadyWatched(10f));
+
+        // Mostly / fully watched
+        assertTrue(RecommendTimingData.isAlreadyWatched(96f));
+        assertTrue(RecommendTimingData.isAlreadyWatched(100f));
+    }
+
+    @Test
     public void containsSleepKeyword_caseInsensitiveAndCjk() {
         List<String> kws = Arrays.asList("助眠", "入睡", "sleep", "white noise", "asmr");
         assertTrue(RecommendTimingData.containsSleepKeyword("快速入睡 guides", kws));

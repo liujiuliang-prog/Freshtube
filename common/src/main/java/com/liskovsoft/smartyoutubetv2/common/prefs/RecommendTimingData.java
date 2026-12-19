@@ -254,6 +254,22 @@ public class RecommendTimingData {
      * Whether hour is inside the night window. Handles windows spanning midnight
      * (e.g. start=21, end=7). If start==end the window is treated as full day.
      */
+    /**
+     * Whether a video should be treated as "already watched" when the user presses
+     * "Not interested". Mirrors VideoGroup.isWatchedSuggestion: a video is considered
+     * watched when it was mostly played through (&gt; 95%) or when it was opened and
+     * closed immediately (exactly 10%, matching Video.MIN_WATCHED_PERCENT).
+     *
+     * <p>Static and Android-free so it can be unit-tested on the JVM. When true, the
+     * caller should mark the video as watched &amp; remove it from the feed WITHOUT
+     * adding a filter word (watching is not disliking). When false, the video was not
+     * watched, so "Not interested" is a genuine dislike and a filter word is added.</p>
+     */
+    public static boolean isAlreadyWatched(float percentWatched) {
+        final float minWatchedPercent = 10f; // Video.MIN_WATCHED_PERCENT
+        return percentWatched > 95f || percentWatched == minWatchedPercent;
+    }
+
     public static boolean isNightHour(int hour, int start, int end) {
         int h = normalizeHour(hour);
         int s = normalizeHour(start);

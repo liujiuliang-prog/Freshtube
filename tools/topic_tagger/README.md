@@ -154,3 +154,15 @@ python3 tag_channels.py --offline-demo --out channel_topics.txt
 
 - 过滤词命中判断为**子串匹配**（大小写不敏感），关键词越短越容易命中，添加时留意。
 - 屏蔽频道按 SmartTube 既有行为"频道永不显示"处理，历史页同样隐藏；无需改动历史加载逻辑（`appendLocalHistory` 也走 `VideoGroup.add()`）。
+
+### "不感兴趣"按观看状态自动判断（P2）
+
+视频菜单 `Not interested`（不感兴趣）现在会根据该视频的观看进度自动分流，避免"看过"被误当成"不喜欢"而污染过滤词表：
+
+| 观看状态 | 判定 | 行为 |
+|---|---|---|
+| 已看过：播放 >95%（看完）或 ==10%（点开即关的哨兵值，与 `VideoGroup.isWatchedSuggestion` 一致） | 视为"已看过" | 标记已看完（`updateHistory` + `markFullyViewed` + `VideoStateService.save` + `Playlist.sync`），从推荐流移除，**不写入过滤词** |
+| 未看过 | 真正的"不喜欢" | 走原有 YouTube 反馈流程，并把作者/标题写入 `BlockedTopicData` 过滤词 |
+
+- 判定逻辑为纯静态方法 `RecommendTimingData.isAlreadyWatched(float percentWatched)`，无 Android 依赖，单测覆盖边界。
+- 设计原因：看过一个视频 ≠ 不喜欢这个频道；若把已看视频的作者加入过滤词，会导致同频道其他没看过的视频也被隐藏。

@@ -22,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import io.reactivex.disposables.Disposable;
 
@@ -158,6 +159,17 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     public void onSearch(String searchText) {
         // Restore the search in case the view unloaded from the memory
         mSearchText = searchText;
+
+        // FreshQueue: a search expresses a one-shot intent. Tag it as temp so the
+        // ranking engine can give matching home items a 48h boost (auto-cleared later).
+        try {
+            if (getContext() != null && searchText != null && !searchText.trim().isEmpty()) {
+                RecommendStateData.instance(getContext())
+                        .addTempIntent(searchText.trim(), System.currentTimeMillis());
+            }
+        } catch (Exception ignored) {
+            // Never let intent tagging break search.
+        }
 
         if (getView() == null) {
             Log.e(TAG, "Search view has been unloaded from the memory. Low RAM?");

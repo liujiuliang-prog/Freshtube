@@ -24,7 +24,9 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.listener.ViewEv
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
+import com.liskovsoft.smartyoutubetv2.common.BuildConfig;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils.ChainProcessor;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils.Processor;
@@ -61,7 +63,9 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
         mEventListeners.add(new ErrorFixerController());
         mEventListeners.add(new PlayerUIController());
         mEventListeners.add(new RemoteController(context));
-        mEventListeners.add(new SponsorBlockController());
+        if (BuildConfig.FEATURE_SPONSOR_BLOCK) {
+            mEventListeners.add(new SponsorBlockController());
+        }
         mEventListeners.add(new AutoFrameRateController());
         mEventListeners.add(new HQDialogController());
         mEventListeners.add(new ChatController());
@@ -112,6 +116,16 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
     public void openVideo(Video video) {
         if (video == null) {
             return;
+        }
+
+        // FreshQueue: record an open so the ranking engine knows this video was
+        // clicked (clears dedupe/anti-flood penalties and feeds intent promotion).
+        try {
+            if (getContext() != null) {
+                RecommendStateData.instance(getContext()).recordOpenById(video.videoId, System.currentTimeMillis());
+            }
+        } catch (Exception ignored) {
+            // Never let analytics break playback.
         }
 
         if (getView() != null && getView().isEmbed()) { // switching from the embed player to the fullscreen one

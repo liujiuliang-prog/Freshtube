@@ -647,6 +647,12 @@
     <string name="hide_watched_from_subscriptions">Hide watched videos from Subscriptions</string>
     <string name="hide_watched_from_notifications">Hide watched videos from Notifications</string>
     <string name="hide_unwanted_content">Hide content</string>
+    <string name="filter_words">Filtered words</string>
+    <string name="filter_words_manage">Manage filtered words</string>
+    <string name="filter_words_add">Add filtered word</string>
+    <string name="filter_words_hint">Enter a word to filter from Home</string>
+    <string name="filter_words_current">Tap a word to remove it</string>
+    <string name="filter_words_empty">No filtered words yet</string>
     <string name="hide_watched_from_home">Hide watched videos from Home</string>
     <string name="hide_watched_from_watch_later">Remove watched videos from Watch later playlist</string>
     <string name="remote_control_dial">Show in YouTube cast list (DIAL)</string>

@@ -38,6 +38,7 @@ android {
         stbeta {}
         ststable {}
         stfdroid {}
+        stplay {}
     }
 }
 

@@ -8,12 +8,17 @@ import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,10 +40,37 @@ import java.util.Set;
  *  5. Global video-id de-duplication across all rows
  *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed
  *
+ * P1 rule (added on top, purely local):
+ *  7. Cross-channel semantic de-dup: cap each offline-tagged topic to at most
+ *     MAX_TOPIC_PER_HOME videos across the whole home feed. Videos from different
+ *     channels that share the same topic tag (e.g. multiple uploads of the same
+ *     artist) are therefore limited together. Uses ChannelTopicTable (pre-generated,
+ *     no AI / no network / no key at runtime).
+ *
+ * P2 rules (timing, purely local, configurable via RecommendTimingData):
+ *  8. Freshness: drop videos published longer than the appreciation period
+ *     (default 30 days) ago. Unknown publication date is kept (no false drops).
+ *  9. Sleep content at night only: drop sleep/ASMR/white-noise style videos
+ *     outside the night window (default 21:00–07:00). Both run BEFORE the
+ *     de-dup / frequency-cap counters so filtered videos don't consume slots.
+ * 10. Preferred language: drop videos whose title script clearly differs from the
+ *     user's preferred language (audio/subtitle language, else system locale).
+ *     The feed API has no language field, so this is a conservative title-script
+ *     heuristic: unknown/ambiguous titles are kept; Latin scripts are never filtered.
+ *     Also runs before de-dup / frequency caps.
+ *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
+ *
+ * FreshQueue ranking engine (spec v0.1): after the hard filters above, every row
+ * is re-scored and re-ordered by {@link FeedRankingEngine} using local persisted
+ * state ({@link RecommendStateData}). This adds de-dup/anti-flood, evergreen vs
+ * time-sensitive freshness tiers, and one-shot search-intent weighting — all
+ * computed locally with zero server cost. Hard-filtered entries are removed first
+ * so they don't consume ranking slots.
  */
 public class HomeFeedFilter {
     private static final int MAX_CHANNEL_PER_HOME = 2;
+    private static final int MAX_TOPIC_PER_HOME = 3;
 
     /**
      * Apply all P0 rules to the home feed in place.
@@ -52,9 +84,13 @@ public class HomeFeedFilter {
         final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
         final Set<String> subscribedIds = collectSubscribedIds(context);
+        final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
+        final RecommendTimingData timingData = RecommendTimingData.instance(context);
+        final String userLang = resolveUserLanguage(context);
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
+        final Map<String, Integer> topicCounts = new HashMap<>();
 
         Helpers.removeIf(mediaGroups, mediaGroup -> {
             List<MediaItem> items = mediaGroup != null ? mediaGroup.getMediaItems() : null;
@@ -63,10 +99,94 @@ public class HomeFeedFilter {
             }
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
-                    blockedTopics, subscribedIds, seenVideoIds, channelCounts));
+                    blockedTopics, subscribedIds, seenVideoIds, channelCounts,
+                    topicTable, topicCounts, timingData, userLang));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
+
+        // FreshQueue: rank each surviving row with the local scoring engine.
+        rankRows(context, mediaGroups, topicTable);
+    }
+
+    /**
+     * Re-order each row's items with the local ranking engine. Adapt MediaItem to
+     * the Android-free RankedVideo, hydrate persisted engagement state, run the
+     * pipeline, then write the items back in ranked order.
+     */
+    private static void rankRows(Context context, List<MediaGroup> mediaGroups, ChannelTopicTable topicTable) {
+        if (mediaGroups == null || mediaGroups.isEmpty()) {
+            return;
+        }
+        RecommendStateData stateData = RecommendStateData.instance(context);
+        FeedRankingEngine.Config cfg = stateData.getConfig();
+        long now = System.currentTimeMillis();
+
+        for (MediaGroup group : mediaGroups) {
+            if (group == null) {
+                continue;
+            }
+            List<MediaItem> items = group.getMediaItems();
+            if (items == null || items.size() < 2) {
+                continue; // nothing to re-order
+            }
+
+            Map<String, MediaItem> byId = new HashMap<>();
+            List<RankedVideo> videos = new ArrayList<>();
+            for (MediaItem item : items) {
+                RankedVideo v = toRankedVideo(item, topicTable, now);
+                if (v == null) {
+                    continue;
+                }
+                stateData.applyState(v);
+                byId.put(v.id, item);
+                videos.add(v);
+            }
+
+            List<RankedVideo> ranked = FeedRankingEngine.rank(videos, now, cfg);
+            if (ranked.size() != items.size()) {
+                continue; // safety: never drop content here, only re-order
+            }
+
+            List<MediaItem> reordered = new ArrayList<>(items.size());
+            for (RankedVideo v : ranked) {
+                MediaItem item = byId.get(v.id);
+                if (item != null) {
+                    reordered.add(item);
+                }
+            }
+            if (reordered.size() == items.size()) {
+                // The list returned by getMediaItems() is mutable (shouldDrop already
+                // removes from it), so re-order in place instead of using a setter.
+                items.clear();
+                items.addAll(reordered);
+            }
+        }
+    }
+
+    /** Convert a MediaItem into a RankedVideo. Returns null for items without a video id. */
+    private static RankedVideo toRankedVideo(MediaItem item, ChannelTopicTable topicTable, long now) {
+        if (item == null) {
+            return null;
+        }
+        String videoId = item.getVideoId();
+        if (Helpers.allNulls(videoId)) {
+            return null;
+        }
+        RankedVideo v = new RankedVideo(videoId);
+        v.author = item.getChannelId();
+        if (Helpers.allNulls(v.author)) {
+            v.author = item.getAuthor();
+        }
+        v.title = item.getTitle();
+        v.publishedAt = item.getPublishedDate() > 0 ? item.getPublishedDate() : -1;
+        v.duration = item.getDurationMs() > 0 ? item.getDurationMs() / 1000L : 0L;
+        v.source = RankedVideo.SOURCE_RECOMMENDED;
+        v.ingestedAt = now;
+
+        List<String> topics = topicTable != null ? topicTable.getTopics(item.getChannelId()) : null;
+        v.isEvergreen = FeedRankingEngine.isEvergreen(v.title, null, topics);
+        return v;
     }
 
     private static boolean shouldDrop(MediaItem item,
@@ -75,7 +195,11 @@ public class HomeFeedFilter {
                                       BlockedTopicData blockedTopics,
                                       Set<String> subscribedIds,
                                       Set<String> seenVideoIds,
-                                      Map<String, Integer> channelCounts) {
+                                      Map<String, Integer> channelCounts,
+                                      ChannelTopicTable topicTable,
+                                      Map<String, Integer> topicCounts,
+                                      RecommendTimingData timingData,
+                                      String userLang) {
         if (item == null) {
             return true;
         }
@@ -105,6 +229,25 @@ public class HomeFeedFilter {
             return true;
         }
 
+        // Rule 8 (P2): freshness — drop videos past the appreciation period.
+        // Runs before de-dup/caps so expired videos don't consume any slot.
+        if (timingData != null && timingData.isFreshnessEnabled() && timingData.isExpired(item)) {
+            return true;
+        }
+
+        // Rule 9 (P2): sleep content is only recommended during the night window.
+        if (timingData != null && timingData.isSleepNightEnabled() && timingData.isSleepOutsideNight(item)) {
+            return true;
+        }
+
+        // Rule 10 (P2): preferred language — drop videos whose title script clearly
+        // differs from the user's language. Runs before de-dup/caps so filtered
+        // videos don't consume any slot.
+        if (timingData != null && timingData.isLangFilterEnabled()
+                && timingData.isLanguageMismatch(item, userLang)) {
+            return true;
+        }
+
         // Rule 5: global video-id de-duplication
         if (!Helpers.allNulls(videoId)) {
             if (seenVideoIds.contains(videoId)) {
@@ -122,7 +265,38 @@ public class HomeFeedFilter {
             channelCounts.put(channelId, count + 1);
         }
 
+        // Rule 7: cross-channel topic frequency cap (P1 semantic de-dup).
+        // Videos from different channels sharing a primary topic are capped together.
+        // Only count the primary topic to avoid one video consuming several topic slots.
+        if (topicTable != null && !topicTable.isEmpty()) {
+            String primaryTopic = topicTable.getPrimaryTopic(channelId);
+            if (!Helpers.allNulls(primaryTopic)) {
+                int topicCount = topicCounts.containsKey(primaryTopic) ? topicCounts.get(primaryTopic) : 0;
+                if (topicCount >= MAX_TOPIC_PER_HOME) {
+                    return true;
+                }
+                topicCounts.put(primaryTopic, topicCount + 1);
+            }
+        }
+
         return false;
+    }
+
+    /**
+     * Resolve the user's preferred language code (ISO 639-1) for the language rule.
+     * Priority: explicit audio language -> subtitle language -> system locale.
+     * An empty value means "original/auto" and is treated as unset.
+     */
+    private static String resolveUserLanguage(Context context) {
+        PlayerData playerData = PlayerData.instance(context);
+        String lang = playerData != null ? playerData.getAudioLanguage() : null;
+        if (lang == null || lang.isEmpty()) {
+            lang = playerData != null ? playerData.getSubtitleLanguage() : null;
+        }
+        if (lang == null || lang.isEmpty()) {
+            lang = LocaleUtility.getCurrentLanguage(context);
+        }
+        return RecommendTimingData.normalizeLang(lang);
     }
 
     private static Set<String> collectWatchedIds(Context context) {

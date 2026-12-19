@@ -33,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -353,6 +354,15 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.not_interested), optionItem -> {
+                    // SmartTube-JL: auto-decide by watch state —
+                    // already watched (finished or quickly skipped) => mark as watched & remove
+                    // from the feed WITHOUT adding a filter word (watching is not disliking);
+                    // not watched => genuine "not interested", keep the original feedback flow
+                    // which also persists a local filter word via removeSuggestedItemAndClose().
+                    if (RecommendTimingData.isAlreadyWatched(mVideo.percentWatched)) {
+                        markWatchedAndRemove();
+                        return;
+                    }
                     if (mVideo.mediaItem.getFeedbackEndpoint() == null) {
                         markAsNotInterested(mVideo.mediaItem.getFeedbackToken());
                     } else {
@@ -393,18 +403,46 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 );
     }
 
-    private void removeSuggestedItemAndClose() {
-        // SmartTube-JL: persist a local "not interested" signal so it actually affects
-        // future home recommendations, not just the current item. Use the author as the
-        // topic keyword (for people/topic channels this is the most meaningful token).
+    /**
+     * SmartTube-JL: user pressed "Not interested" on a video that was already watched
+     * (finished or quickly skipped). Treat it as "already watched", NOT as a dislike:
+     * mark it fully viewed and remove it from the feed, but do NOT add a filter word
+     * (otherwise the whole channel would be filtered just because it was watched).
+     */
+    private void markWatchedAndRemove() {
         if (mVideo != null) {
-            String topic = mVideo.getAuthor();
-            if (topic == null || topic.isEmpty()) {
-                topic = mVideo.getTitle();
-            }
-            BlockedTopicData.instance(getContext()).addTopic(topic);
+            MediaServiceManager.instance().updateHistory(mVideo, mVideo.getDurationMs());
+            mVideo.markFullyViewed();
+            VideoStateService.instance(getContext()).save(new State(mVideo, mVideo.getDurationMs()));
+            Playlist.instance().sync(mVideo);
         }
 
+        if (mCallback != null) {
+            mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
+        } else {
+            MessageHelpers.showMessage(getContext(), R.string.you_wont_see_this_video);
+        }
+        mDialogPresenter.closeDialog();
+    }
+
+    private void removeSuggestedItemAndClose() {
+        blockAuthorAsTopic();
+        removeSuggestedItemFromFeed();
+    }
+
+    /** SmartTube-JL: persist the author/title as a local filter word so it affects future recommendations. */
+    private void blockAuthorAsTopic() {
+        if (mVideo == null) {
+            return;
+        }
+        String topic = mVideo.getAuthor();
+        if (topic == null || topic.isEmpty()) {
+            topic = mVideo.getTitle();
+        }
+        BlockedTopicData.instance(getContext()).addTopic(topic);
+    }
+
+    private void removeSuggestedItemFromFeed() {
         if (mCallback != null) {
             mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
         } else {

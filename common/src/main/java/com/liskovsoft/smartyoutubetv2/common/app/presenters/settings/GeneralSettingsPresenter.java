@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.text.TextUtils;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -21,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.provide
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.NetworkData;
@@ -79,6 +81,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         appendEnabledSections(settingsPresenter);
         appendContextMenuItemsCategory(settingsPresenter);
         appendHideContent(settingsPresenter);
+        appendFilterWordsButton(settingsPresenter);
         appendAppExitCategory(settingsPresenter);
         appendBackgroundPlaybackCategory(settingsPresenter);
         appendScreenDimmingCategory(settingsPresenter);
@@ -182,6 +185,52 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL)));
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.hide_unwanted_content), options);
+    }
+
+    /**
+     * SmartTube-JL: entry to the filtered-words manager. Words are only applied
+     * to the Home feed by HomeFeedFilter (Subscriptions/Search are unaffected).
+     */
+    private void appendFilterWordsButton(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.filter_words_manage),
+                option -> showFilterWordsDialog()));
+    }
+
+    /** Rebuilds and shows the filtered-words dialog (also used to refresh after edits). */
+    private void showFilterWordsDialog() {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        BlockedTopicData data = BlockedTopicData.instance(getContext());
+
+        // "Add" button
+        dialog.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.filter_words_add),
+                option -> {
+                    SimpleEditDialog.show(
+                            getContext(),
+                            getContext().getString(R.string.filter_words_add),
+                            getContext().getString(R.string.filter_words_hint),
+                            "",
+                            newValue -> {
+                                if (!TextUtils.isEmpty(newValue) && !TextUtils.isEmpty(newValue.trim())) {
+                                    data.addTopic(newValue.trim());
+                                    showFilterWordsDialog(); // refresh the list
+                                }
+                                return true; // SimpleEditDialog.OnChange
+                            });
+                }));
+
+        // Current words — tapping one removes it
+        List<OptionItem> words = new ArrayList<>();
+        for (String topic : data.getTopics()) {
+            words.add(UiOptionItem.from(topic, option -> {
+                data.removeTopic(topic);
+                showFilterWordsDialog(); // refresh the list
+            }));
+        }
+        dialog.appendRadioCategory(getContext().getString(R.string.filter_words_current), words);
+
+        dialog.showDialog(getContext().getString(R.string.filter_words));
     }
 
     private void appendContextMenuItemsCategory(AppDialogPresenter settingsPresenter) {

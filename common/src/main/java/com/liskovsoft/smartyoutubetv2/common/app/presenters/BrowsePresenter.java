@@ -306,10 +306,12 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         int bootSectionId = getSidebarService().getBootSectionId();
 
-        // Empty Home on first run fix. Switch to something non-empty.
-        if (!getSignInService().isSigned() && VideoStateService.instance(getContext()).isEmpty()) {
-            bootSectionId = MediaGroup.TYPE_MUSIC;
-        }
+        // FreshQueue: keep Home as the boot section even when signed out / no history.
+        // The legacy "empty home on first run" redirect to MUSIC prevented the local
+        // recommendation engine (HomeFeedFilter, only active on Home) from ever running
+        // on a fresh install. Home uses the public browseId=default feed and works
+        // without sign-in. If Home happens to be empty, the user can still switch to
+        // MUSIC manually from the sidebar.
 
         int index = 0;
 

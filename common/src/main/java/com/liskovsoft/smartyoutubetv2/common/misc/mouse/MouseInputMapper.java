@@ -14,9 +14,11 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
  * - RIGHT short  -> BACK
  * - RIGHT long   -> HOME
  * - MIDDLE short -> MENU
- * - WHEEL up     -> PAGE_UP
- * - WHEEL down   -> PAGE_DOWN
- * - HOVER move   -> focus follows the cursor (controller-side, see MouseInputController)
+ * - WHEEL up     -> PAGE_UP   (one notch = one row)
+ * - WHEEL down   -> PAGE_DOWN (one notch = one row)
+ *
+ * Note: hover focus-follow was removed in v34.12 (it jittered the Home screen).
+ * Focus now moves only by wheel, or is set at the instant of a click.
  */
 public final class MouseInputMapper {
     /** Long-press threshold in milliseconds (Android TV convention). */

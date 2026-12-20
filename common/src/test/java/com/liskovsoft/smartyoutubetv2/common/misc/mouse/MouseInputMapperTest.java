@@ -79,6 +79,18 @@ public class MouseInputMapperTest {
     }
 
     @Test
+    public void oneNotchIsExactlyOneRowRegardlessOfMagnitude() {
+        // v34.12: one physical notch must move exactly one row, never more.
+        // A large delta (high-res / fast scroll) is still clamped to a single step.
+        assertEquals(1, MouseInputMapper.normalizeWheel(0.5f));
+        assertEquals(1, MouseInputMapper.normalizeWheel(3.0f));
+        assertEquals(1, MouseInputMapper.normalizeWheel(120.0f));
+        assertEquals(Action.PAGE_DOWN, MouseInputMapper.resolveWheel(MouseInputMapper.normalizeWheel(120.0f)));
+        assertEquals(-1, MouseInputMapper.normalizeWheel(-3.0f));
+        assertEquals(Action.PAGE_UP, MouseInputMapper.resolveWheel(MouseInputMapper.normalizeWheel(-3.0f)));
+    }
+
+    @Test
     public void fullRemoteReplacementMapping() {
         // The mouse is a complete remote substitute (except power on/off).
         assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false)); // OK

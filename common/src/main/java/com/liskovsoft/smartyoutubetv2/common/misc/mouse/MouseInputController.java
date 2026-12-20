@@ -22,29 +22,33 @@ import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.
  * Freshtube mouse input controller. Turns a real mouse into a full remote
  * replacement (except power on/off):
  *
- * - hover move   -> focus follows the cursor (Leanback is focus-driven)
  * - LEFT  short  -> DPAD_CENTER (OK), works on menus that ignore touch clicks
  * - LEFT  long   -> MENU
  * - RIGHT short  -> BACK
  * - RIGHT long   -> HOME
  * - MIDDLE       -> MENU
- * - WHEEL        -> DPAD_UP / DPAD_DOWN (during playback: volume, native logic wins)
+ * - WHEEL up/down -> one DPAD_UP / DPAD_DOWN (one notch = one row)
  *
- * Design notes:
- * - Android TV boxes report mouse clicks through TWO event streams that may
- *   both fire for one physical click: BUTTON_PRESS/RELEASE in generic motion,
- *   and ACTION_DOWN/UP in touch. A dedupe window treats them as one click.
- * - Wheel is listened on ACTION_SCROLL and ACTION_MOVE (AXIS_VSCROLL), because
- *   many boxes never emit ACTION_SCROLL. Source check is relaxed to the pointer
- *   class so non-SOURCE_MOUSE wheels still work.
- * - Hover-focus is suppressed briefly after a wheel/DPAD action so scrolling
- *   does not get yanked back by a stationary cursor.
+ * Design notes (v34.12 rewrite):
+ * - NO hover focus-follow. Following the cursor fired requestFocus on every
+ *   move, which made Leanback scroll + zoom the card under the pointer and
+ *   caused constant jitter / oversensitivity on the Home screen. Focus now
+ *   moves only by wheel (like a remote) or is set at the instant of a click.
+ * - Wheel is handled on a channel of its own: any event carrying a non-zero
+ *   AXIS_VSCROLL is treated as a wheel event, independent of the source bits.
+ *   This is what actually fixes "wheel does nothing" on TV boxes.
+ * - Wheel is NOT handed to native volume on the Home screen. That hand-off was
+ *   previously keyed on isPlaying(), a global singleton that is true whenever
+ *   background playback is active — so on Home the wheel was swallowed. We now
+ *   defer to native volume ONLY on the real playback screen.
+ * - A physical click may arrive through two streams (button press/release in
+ *   generic motion, and ACTION_DOWN/UP in touch); a dedupe window unifies them.
  */
 public class MouseInputController {
     private static final String TAG = "MouseInputController";
-    private static final long WHEEL_THROTTLE_MS = 90L;
-    private static final long HOVER_THROTTLE_MS = 40L;
-    private static final long FOCUS_SUPPRESS_MS = 400L;
+    /** One wheel notch = one row. Kept short so distinct notches aren't merged,
+     *  but non-zero so a high-res notch (several events) doesn't fire many rows. */
+    private static final long WHEEL_THROTTLE_MS = 50L;
     private static final long CLICK_DEDUPE_MS = 200L;
 
     private final Activity mActivity;
@@ -57,8 +61,6 @@ public class MouseInputController {
     private boolean mLongPressFired;
     private long mLastDownTimeMs;
     private long mLastWheelTimeMs;
-    private long mLastHoverTimeMs;
-    private long mLastFocusMoveTimeMs;
 
     public MouseInputController(Activity activity) {
         mActivity = activity;
@@ -74,35 +76,31 @@ public class MouseInputController {
      * @return true if the event was consumed.
      */
     public boolean onGenericMotionEvent(MotionEvent event) {
-        if (!isEnabled() || !isMouse(event)) {
+        if (!isEnabled()) {
             return false;
         }
 
         int action = event.getActionMasked();
 
+        // Wheel first, on its own channel. Touch screens don't emit VSCROLL, so
+        // a non-zero AXIS_VSCROLL is a reliable wheel signal regardless of source.
+        float vscroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        if (action == MotionEvent.ACTION_SCROLL || MouseInputMapper.normalizeWheel(vscroll) != 0) {
+            return handleWheel(vscroll);
+        }
+
+        if (!isMouse(event)) {
+            return false;
+        }
+
         switch (action) {
-            case MotionEvent.ACTION_SCROLL:
-                return handleWheel(event, event.getAxisValue(MotionEvent.AXIS_VSCROLL));
-            case MotionEvent.ACTION_MOVE:
-                // Some boxes report the wheel as a MOVE with AXIS_VSCROLL instead of SCROLL.
-                float vscroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
-                if (MouseInputMapper.normalizeWheel(vscroll) != 0) {
-                    return handleWheel(event, vscroll);
-                }
-                // Others deliver plain pointer motion (no button) as MOVE, not HOVER_MOVE.
-                if (event.getButtonState() == 0) {
-                    handleHover(event.getRawX(), event.getRawY());
-                }
-                return false;
-            case MotionEvent.ACTION_HOVER_MOVE:
-                handleHover(event.getRawX(), event.getRawY());
-                return false; // never consume hover: tooltips / native still need it
             case MotionEvent.ACTION_BUTTON_PRESS:
-                handleDown(buttonFromGeneric(event));
+                handleDown(buttonFromGeneric(event), event.getRawX(), event.getRawY());
                 return true;
             case MotionEvent.ACTION_BUTTON_RELEASE:
                 handleUp(buttonFromGeneric(event));
                 return true;
+            // No hover focus-follow on purpose (see class doc) — never consume moves.
             default:
                 return false;
         }
@@ -122,7 +120,7 @@ public class MouseInputController {
         int action = event.getActionMasked();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-                handleDown(buttonFromTouch(event));
+                handleDown(buttonFromTouch(event), event.getRawX(), event.getRawY());
                 return true;
             case MotionEvent.ACTION_UP:
                 handleUp(mActiveButton != null ? mActiveButton : Button.LEFT);
@@ -140,7 +138,7 @@ public class MouseInputController {
 
     // ------------------------------------------------------------------ clicks
 
-    private void handleDown(Button button) {
+    private void handleDown(Button button, float x, float y) {
         if (button == null) {
             return;
         }
@@ -153,6 +151,11 @@ public class MouseInputController {
         mActiveButton = button;
         mLastDownTimeMs = now;
         mLongPressFired = false;
+
+        // Set focus at the instant of the press (not on every move): the card
+        // under the cursor becomes the target for OK, without hover jitter.
+        focusAt(x, y);
+
         if (MouseInputMapper.isLongPressCapable(button)) {
             startLongPress(button);
         }
@@ -190,41 +193,49 @@ public class MouseInputController {
 
     // ------------------------------------------------------------------ wheel
 
-    private boolean handleWheel(MotionEvent event, float rawDelta) {
-        // Inverted-axis devices: some boxes swap the VScroll sign. The user can
-        // still move focus with hover+click; default convention kept here.
+    private boolean handleWheel(float rawDelta) {
         int delta = MouseInputMapper.normalizeWheel(rawDelta);
         if (delta == 0) {
-            return true;
+            return false; // dead zone: let native see it
         }
 
-        // Preserve existing wheel->volume behaviour during playback.
-        if (PlaybackPresenter.instance(mActivity).isPlaying()) {
+        // Defer to native wheel->volume ONLY on the real playback screen.
+        // isPlaying() alone is a global singleton that stays true during
+        // background playback, which used to swallow the wheel on Home.
+        if (isPlaybackScreen() && isActuallyPlaying()) {
             return false;
         }
 
         long now = System.currentTimeMillis();
         if (now - mLastWheelTimeMs < WHEEL_THROTTLE_MS) {
-            return true;
+            return true; // absorb extra events from one high-res notch
         }
         mLastWheelTimeMs = now;
 
-        Action action = MouseInputMapper.resolveWheel(delta);
-        return dispatchAction(action);
+        // One notch -> one DPAD_UP/DOWN -> one row on Leanback.
+        return dispatchAction(MouseInputMapper.resolveWheel(delta));
     }
 
-    // ------------------------------------------------------------------ hover
-
-    private void handleHover(float rawX, float rawY) {
-        long now = System.currentTimeMillis();
-        if (now - mLastFocusMoveTimeMs < FOCUS_SUPPRESS_MS) {
-            return; // a wheel/DPAD action just moved focus; don't yank it back
+    private boolean isPlaybackScreen() {
+        try {
+            return mActivity.getClass().getName().contains("playback");
+        } catch (Exception e) {
+            return false;
         }
-        if (now - mLastHoverTimeMs < HOVER_THROTTLE_MS) {
-            return;
-        }
-        mLastHoverTimeMs = now;
+    }
 
+    private boolean isActuallyPlaying() {
+        try {
+            return PlaybackPresenter.instance(mActivity).isPlaying();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ focus
+
+    /** Focus the deepest focusable view under (x, y), once, at click time. */
+    private void focusAt(float rawX, float rawY) {
         View root = mActivity.getWindow() != null ? mActivity.getWindow().getDecorView() : null;
         if (root == null) {
             return;
@@ -266,13 +277,10 @@ public class MouseInputController {
             case MENU:
                 return dispatchKey(KeyEvent.KEYCODE_MENU);
             case PAGE_UP:
-                mLastFocusMoveTimeMs = System.currentTimeMillis();
                 return dispatchKey(KeyEvent.KEYCODE_DPAD_UP);
             case PAGE_DOWN:
-                mLastFocusMoveTimeMs = System.currentTimeMillis();
                 return dispatchKey(KeyEvent.KEYCODE_DPAD_DOWN);
             case CONFIRM:
-                mLastFocusMoveTimeMs = System.currentTimeMillis();
                 return dispatchKey(KeyEvent.KEYCODE_DPAD_CENTER);
             case HOME:
                 goHome();

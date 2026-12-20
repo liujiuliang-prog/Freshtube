@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu;
 
 import android.content.Context;
+import android.text.TextUtils;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.FeedbackReasons.FeedbackItem;
@@ -36,6 +37,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
+import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
@@ -377,6 +379,43 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                                 );
                     }
                 }));
+    }
+
+    /**
+     * SmartTube-JL: block a whole category of videos by title keyword.
+     * Shown alongside "Not interested" on Home videos. The user edits/confirms the
+     * keyword (Chinese titles have no word boundaries, so auto-extraction is unreliable),
+     * then it is saved to BlockedTopicData — HomeFeedFilter drops any video whose title
+     * or author contains it, across all channels. Subscriptions/Search are unaffected.
+     */
+    private void appendBlockTopicButton() {
+        if (mVideo == null || mVideo.mediaItem == null) {
+            return;
+        }
+        // Only meaningful on the Home feed (the only place BlockedTopicData applies).
+        if (!mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
+            return;
+        }
+
+        String title = mVideo.getTitle();
+        if (Helpers.allNulls(title)) {
+            return;
+        }
+
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.block_topic), optionItem ->
+                        SimpleEditDialog.show(
+                                getContext(),
+                                getContext().getString(R.string.block_topic),
+                                getContext().getString(R.string.block_topic_hint),
+                                title,
+                                newValue -> {
+                                    if (!TextUtils.isEmpty(newValue) && !TextUtils.isEmpty(newValue.trim())) {
+                                        BlockedTopicData.instance(getContext()).addTopic(newValue.trim());
+                                        removeSuggestedItemFromFeed();
+                                    }
+                                    return true; // SimpleEditDialog.OnChange
+                                })));
     }
 
     private void markAsNotInterested(String feedbackToken) {
@@ -1104,7 +1143,10 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_CREATE_PLAYLIST, new MenuAction(this::appendCreatePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_RENAME_PLAYLIST, new MenuAction(this::appendRenamePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, new MenuAction(this::appendAddToNewPlaylistButton, false));
-        mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(this::appendNotInterestedButton, true));
+        mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(() -> {
+            appendNotInterestedButton();
+            appendBlockTopicButton();
+        }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_BLOCK_CHANNEL, new MenuAction(this::appendBlockChannelButton, false));

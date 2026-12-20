@@ -653,6 +653,8 @@
     <string name="filter_words_hint">Enter a word to filter from Home</string>
     <string name="filter_words_current">Tap a word to remove it</string>
     <string name="filter_words_empty">No filtered words yet</string>
+    <string name="block_topic">Block this kind of video</string>
+    <string name="block_topic_hint">Edit the keyword: videos with this word in the title will be hidden from Home</string>
     <string name="hide_watched_from_home">Hide watched videos from Home</string>
     <string name="hide_watched_from_watch_later">Remove watched videos from Watch later playlist</string>
     <string name="remote_control_dial">Show in YouTube cast list (DIAL)</string>

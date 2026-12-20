@@ -762,4 +762,37 @@
     <plurals name="seconds">
         <item quantity="other">%s 秒</item>
     </plurals>
+    <string name="blocked_groups">已屏蔽的栏目</string>
+    <string name="blocked_groups_current">点击栏目可恢复</string>
+    <string name="blocked_groups_manage">管理已屏蔽的栏目</string>
+    <string name="block_topic">屏蔽这类视频</string>
+    <string name="block_topic_hint">编辑关键词：标题中含此词的视频将从首页隐藏</string>
+    <string name="dislike_batch">这批我都不感兴趣…</string>
+    <string name="dislike_batch_channels">这些频道</string>
+    <string name="dislike_batch_channels_desc">在所有地方隐藏这些频道</string>
+    <string name="dislike_batch_channels_done">已屏蔽频道</string>
+    <string name="dislike_batch_title">要隐藏这一行的哪些内容？</string>
+    <string name="dislike_batch_type">这一类</string>
+    <string name="dislike_batch_type_desc">隐藏标题含关键词的视频（仅首页）</string>
+    <string name="dislike_batch_type_done">已加入过滤词</string>
+    <string name="dislike_batch_type_hint">输入这一类的关键词（如 美食、球赛）</string>
+    <string name="dislike_batch_videos">这些视频</string>
+    <string name="dislike_batch_videos_desc">仅从首页隐藏这些视频</string>
+    <string name="dislike_batch_videos_done">已从首页隐藏这些视频</string>
+    <string name="dislike_group">不喜欢这个栏目：%1$s</string>
+    <string name="filter_words">过滤词</string>
+    <string name="filter_words_add">添加过滤词</string>
+    <string name="filter_words_current">点击词语可移除</string>
+    <string name="filter_words_empty">暂无过滤词</string>
+    <string name="filter_words_hint">输入要从首页过滤的词</string>
+    <string name="filter_words_manage">管理过滤词</string>
+    <string name="group_disliked">栏目已从首页隐藏，可在「设置 → 已屏蔽的栏目」中恢复</string>
+    <string name="lang_follow_default_subtitle">重置字幕语言，恢复跟随界面语言+视频语言</string>
+    <string name="lang_follow_default_video">重置视频语言，恢复跟随界面语言</string>
+    <string name="lang_reset_done">已恢复默认，重新打开菜单即可看到变化</string>
+    <string name="preferred_languages">偏好语言</string>
+    <string name="preferred_languages_desc">视频语言（可多选），默认跟随上方界面语言，用于判断视频标题/音频</string>
+    <string name="preferred_languages_manage">看得懂的语言</string>
+    <string name="subtitle_languages_desc">字幕语言（可多选），默认跟随上方界面语言+视频语言，用于判断字幕轨</string>
+    <string name="subtitle_languages_manage">看得懂的字幕语言</string>
 </resources>

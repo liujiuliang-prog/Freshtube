@@ -763,4 +763,37 @@
         <item quantity="one">%s segundo</item>
         <item quantity="other">%s segundos</item>
     </plurals>
+    <string name="blocked_groups">Categorías bloqueadas</string>
+    <string name="blocked_groups_current">Toca una categoría para restaurarla</string>
+    <string name="blocked_groups_manage">Gestionar categorías bloqueadas</string>
+    <string name="block_topic">Bloquear este tipo de vídeo</string>
+    <string name="block_topic_hint">Edita la palabra clave: los vídeos con esta palabra en el título se ocultarán del Inicio</string>
+    <string name="dislike_batch">Ninguno de este lote me interesa…</string>
+    <string name="dislike_batch_channels">Estos canales</string>
+    <string name="dislike_batch_channels_desc">Ocultar estos canales en todas partes</string>
+    <string name="dislike_batch_channels_done">Canales bloqueados</string>
+    <string name="dislike_batch_title">¿Qué ocultar de esta fila?</string>
+    <string name="dislike_batch_type">Este tipo</string>
+    <string name="dislike_batch_type_desc">Ocultar vídeos con una palabra clave en el título (solo Inicio)</string>
+    <string name="dislike_batch_type_done">Tipo añadido a las palabras filtradas</string>
+    <string name="dislike_batch_type_hint">Introduce una palabra clave para este tipo (p. ej. comida, partidos)</string>
+    <string name="dislike_batch_videos">Estos vídeos</string>
+    <string name="dislike_batch_videos_desc">Ocultar estos vídeos del Inicio</string>
+    <string name="dislike_batch_videos_done">Vídeos ocultados del Inicio</string>
+    <string name="dislike_group">No me gusta esta categoría: %1$s</string>
+    <string name="filter_words">Palabras filtradas</string>
+    <string name="filter_words_add">Añadir palabra filtrada</string>
+    <string name="filter_words_current">Toca una palabra para eliminarla</string>
+    <string name="filter_words_empty">Aún no hay palabras filtradas</string>
+    <string name="filter_words_hint">Introduce una palabra para filtrar del Inicio</string>
+    <string name="filter_words_manage">Gestionar palabras filtradas</string>
+    <string name="group_disliked">Categoría ocultada del Inicio. Restaurarla en Ajustes → Categorías bloqueadas.</string>
+    <string name="lang_follow_default_subtitle">Restablecer idiomas de subtítulos para seguir los idiomas de interfaz + vídeo</string>
+    <string name="lang_follow_default_video">Restablecer idiomas de vídeo para seguir el idioma de interfaz</string>
+    <string name="lang_reset_done">Restablecido al valor predeterminado. Vuelve a abrir el menú para ver el cambio.</string>
+    <string name="preferred_languages">Idiomas preferidos</string>
+    <string name="preferred_languages_desc">Idiomas de vídeo (multiselección). Por defecto siguen el idioma de interfaz superior. Se usan para juzgar el título/audio del vídeo.</string>
+    <string name="preferred_languages_manage">Idiomas que entiendes</string>
+    <string name="subtitle_languages_desc">Idiomas de subtítulos (multiselección). Por defecto siguen los idiomas de interfaz + vídeo superiores. Se usan para juzgar las pistas de subtítulos.</string>
+    <string name="subtitle_languages_manage">Idiomas de subtítulos que puedes leer</string>
 </resources>

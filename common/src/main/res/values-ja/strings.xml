@@ -761,4 +761,37 @@
     <plurals name="seconds">
         <item quantity="other">%s 秒</item>
     </plurals>
+    <string name="blocked_groups">ブロック中のカテゴリ</string>
+    <string name="blocked_groups_current">カテゴリをタップして復元</string>
+    <string name="blocked_groups_manage">ブロック中のカテゴリを管理</string>
+    <string name="block_topic">この種の動画をブロック</string>
+    <string name="block_topic_hint">キーワードを編集：タイトルにこの単語を含む動画はホームから非表示になります</string>
+    <string name="dislike_batch">このバッチはすべて興味なし…</string>
+    <string name="dislike_batch_channels">これらのチャンネル</string>
+    <string name="dislike_batch_channels_desc">これらのチャンネルをすべての場所で非表示</string>
+    <string name="dislike_batch_channels_done">チャンネルをブロックしました</string>
+    <string name="dislike_batch_title">この行から何を非表示にしますか？</string>
+    <string name="dislike_batch_type">この種類</string>
+    <string name="dislike_batch_type_desc">タイトルにキーワードを含む動画を非表示（ホームのみ）</string>
+    <string name="dislike_batch_type_done">フィルタ語に追加しました</string>
+    <string name="dislike_batch_type_hint">この種類のキーワードを入力（例：グルメ、試合）</string>
+    <string name="dislike_batch_videos">これらの動画</string>
+    <string name="dislike_batch_videos_desc">これらの動画だけをホームから非表示</string>
+    <string name="dislike_batch_videos_done">ホームから非表示にしました</string>
+    <string name="dislike_group">このカテゴリが嫌い：%1$s</string>
+    <string name="filter_words">フィルタ語</string>
+    <string name="filter_words_add">フィルタ語を追加</string>
+    <string name="filter_words_current">単語をタップして削除</string>
+    <string name="filter_words_empty">フィルタ語はまだありません</string>
+    <string name="filter_words_hint">ホームからフィルタする単語を入力</string>
+    <string name="filter_words_manage">フィルタ語を管理</string>
+    <string name="group_disliked">カテゴリをホームから非表示にしました。「設定 → ブロック中のカテゴリ」で復元できます</string>
+    <string name="lang_follow_default_subtitle">字幕言語をリセットしてUI言語+動画言語に従う</string>
+    <string name="lang_follow_default_video">動画言語をリセットしてUI言語に従う</string>
+    <string name="lang_reset_done">デフォルトに戻しました。メニューを開き直すと変更が反映されます</string>
+    <string name="preferred_languages">優先言語</string>
+    <string name="preferred_languages_desc">動画言語（複数選択）。既定では上のUI言語に従います。動画のタイトル/音声の判定に使用します</string>
+    <string name="preferred_languages_manage">わかる言語</string>
+    <string name="subtitle_languages_desc">字幕言語（複数選択）。既定では上のUI言語+動画言語に従います。字幕トラックの判定に使用します</string>
+    <string name="subtitle_languages_manage">読める字幕言語</string>
 </resources>

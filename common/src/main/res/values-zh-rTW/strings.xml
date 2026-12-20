@@ -761,4 +761,37 @@
     <plurals name="seconds">
         <item quantity="other">%s 秒</item>
     </plurals>
+    <string name="blocked_groups">已封鎖的分類</string>
+    <string name="blocked_groups_current">點選分類以還原</string>
+    <string name="blocked_groups_manage">管理已封鎖的分類</string>
+    <string name="block_topic">封鎖這類影片</string>
+    <string name="block_topic_hint">編輯關鍵字：標題中含此詞的影片將從首頁隱藏</string>
+    <string name="dislike_batch">這批我都不感興趣…</string>
+    <string name="dislike_batch_channels">這些頻道</string>
+    <string name="dislike_batch_channels_desc">到處隱藏這些頻道</string>
+    <string name="dislike_batch_channels_done">已封鎖頻道</string>
+    <string name="dislike_batch_title">要隱藏這一行的哪些內容？</string>
+    <string name="dislike_batch_type">這一類</string>
+    <string name="dislike_batch_type_desc">隱藏標題含關鍵字的影片（僅首頁）</string>
+    <string name="dislike_batch_type_done">已加入篩選詞</string>
+    <string name="dislike_batch_type_hint">輸入這一類的關鍵字（如 美食、球賽）</string>
+    <string name="dislike_batch_videos">這些影片</string>
+    <string name="dislike_batch_videos_desc">僅從首頁隱藏這些影片</string>
+    <string name="dislike_batch_videos_done">已從首頁隱藏這些影片</string>
+    <string name="dislike_group">不喜歡這個分類：%1$s</string>
+    <string name="filter_words">篩選詞</string>
+    <string name="filter_words_add">新增篩選詞</string>
+    <string name="filter_words_current">點選詞語以移除</string>
+    <string name="filter_words_empty">尚無篩選詞</string>
+    <string name="filter_words_hint">輸入要從首頁篩選的詞</string>
+    <string name="filter_words_manage">管理篩選詞</string>
+    <string name="group_disliked">分類已從首頁隱藏，可在「設定 → 已封鎖的分類」中還原</string>
+    <string name="lang_follow_default_subtitle">重設字幕語言，恢復跟隨介面語言+影片語言</string>
+    <string name="lang_follow_default_video">重設影片語言，恢復跟隨介面語言</string>
+    <string name="lang_reset_done">已還原預設，重新開啟選單即可看到變更</string>
+    <string name="preferred_languages">偏好語言</string>
+    <string name="preferred_languages_desc">影片語言（可多選），預設跟隨上方介面語言，用於判斷影片標題/音訊</string>
+    <string name="preferred_languages_manage">看得懂的語言</string>
+    <string name="subtitle_languages_desc">字幕語言（可多選），預設跟隨上方介面語言+影片語言，用於判斷字幕軌</string>
+    <string name="subtitle_languages_manage">看得懂的字幕語言</string>
 </resources>

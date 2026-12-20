@@ -761,4 +761,37 @@
     <plurals name="seconds">
         <item quantity="other">%s 초</item>
     </plurals>
+    <string name="blocked_groups">차단된 카테고리</string>
+    <string name="blocked_groups_current">분류를 탭하여 복원</string>
+    <string name="blocked_groups_manage">차단된 분류 관리</string>
+    <string name="block_topic">이 종류의 동영상 차단</string>
+    <string name="block_topic_hint">키워드를 편집하세요: 제목에 이 단어가 포함된 동영상은 홈에서 숨겨집니다</string>
+    <string name="dislike_batch">이 묶음은 모두 관심 없음…</string>
+    <string name="dislike_batch_channels">이 채널들</string>
+    <string name="dislike_batch_channels_desc">이 채널들을 모든 곳에서 숨기기</string>
+    <string name="dislike_batch_channels_done">채널이 차단되었습니다</string>
+    <string name="dislike_batch_title">이 행에서 무엇을 숨길까요?</string>
+    <string name="dislike_batch_type">이 유형</string>
+    <string name="dislike_batch_type_desc">제목에 키워드가 포함된 동영상 숨기기(홈만)</string>
+    <string name="dislike_batch_type_done">필터 단어에 추가되었습니다</string>
+    <string name="dislike_batch_type_hint">이 유형의 키워드 입력(예: 음식, 경기)</string>
+    <string name="dislike_batch_videos">이 동영상들</string>
+    <string name="dislike_batch_videos_desc">이 동영상만 홈에서 숨기기</string>
+    <string name="dislike_batch_videos_done">홈에서 숨겼습니다</string>
+    <string name="dislike_group">이 분류가 마음에 들지 않음: %1$s</string>
+    <string name="filter_words">필터 단어</string>
+    <string name="filter_words_add">필터 단어 추가</string>
+    <string name="filter_words_current">단어를 탭하여 제거</string>
+    <string name="filter_words_empty">필터 단어가 없습니다</string>
+    <string name="filter_words_hint">홈에서 필터할 단어 입력</string>
+    <string name="filter_words_manage">필터 단어 관리</string>
+    <string name="group_disliked">분류가 홈에서 숨겨졌습니다. 설정 → 차단된 분류에서 복원하세요</string>
+    <string name="lang_follow_default_subtitle">자막 언어를 재설정하여 UI + 동영상 언어를 따르도록 합니다</string>
+    <string name="lang_follow_default_video">동영상 언어를 재설정하여 UI 언어를 따르도록 합니다</string>
+    <string name="lang_reset_done">기본값으로 재설정했습니다. 메뉴를 다시 열면 변경 사항이 표시됩니다</string>
+    <string name="preferred_languages">선호 언어</string>
+    <string name="preferred_languages_desc">동영상 언어(다중 선택). 기본적으로 위의 UI 언어를 따릅니다. 동영상 제목/오디오 판단에 사용</string>
+    <string name="preferred_languages_manage">이해할 수 있는 언어</string>
+    <string name="subtitle_languages_desc">자막 언어(다중 선택). 기본적으로 위의 UI + 동영상 언어를 따릅니다. 자막 트랙 판단에 사용</string>
+    <string name="subtitle_languages_manage">읽을 수 있는 자막 언어</string>
 </resources>

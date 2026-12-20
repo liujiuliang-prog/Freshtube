@@ -18,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.Com
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerUI;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
@@ -33,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedVideoData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
@@ -44,9 +46,12 @@ import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class VideoMenuPresenter extends BaseMenuPresenter {
     private static final String TAG = VideoMenuPresenter.class.getSimpleName();
@@ -451,6 +456,100 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                     BrowsePresenter.instance(getContext()).refresh();
                     mDialogPresenter.closeDialog();
                 }));
+    }
+
+    /**
+     * FreshQueue: "none of this batch interests me". Opens a multi-select dialog where
+     * the user can choose, for the WHOLE row the current video belongs to, any combo of:
+     *   - hide these videos (exact video ids -> BlockedVideoData)
+     *   - hide these channels (channel ids -> BlockedChannelData, all pages)
+     *   - hide this type (a keyword -> BlockedTopicData, Home only)
+     * Each checked option applies immediately; the row is refreshed afterwards.
+     */
+    private void appendDislikeBatchButton() {
+        if (mVideo == null || !mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
+            return;
+        }
+        final com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup group = mVideo.getGroup();
+        if (group == null || group.getVideos() == null || group.getVideos().isEmpty()) {
+            return;
+        }
+        // Snapshot the row so callbacks operate on a stable list.
+        final List<Video> rowVideos = new ArrayList<>(group.getVideos());
+
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.dislike_batch), optionItem -> {
+                    showDislikeBatchDialog(rowVideos);
+                }));
+    }
+
+    private void showDislikeBatchDialog(final List<Video> rowVideos) {
+        List<OptionItem> options = new ArrayList<>();
+
+        // Option 1: hide exact videos in this batch
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.dislike_batch_videos),
+                getContext().getString(R.string.dislike_batch_videos_desc),
+                option -> {
+                    if (!option.isSelected()) {
+                        return;
+                    }
+                    Set<String> ids = new HashSet<>();
+                    for (Video v : rowVideos) {
+                        if (v != null && !TextUtils.isEmpty(v.videoId)) {
+                            ids.add(v.videoId);
+                        }
+                    }
+                    BlockedVideoData.instance(getContext()).addAll(ids);
+                    MessageHelpers.showMessage(getContext(), R.string.dislike_batch_videos_done);
+                }, false));
+
+        // Option 2: hide the channels of this batch (all pages)
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.dislike_batch_channels),
+                getContext().getString(R.string.dislike_batch_channels_desc),
+                option -> {
+                    if (!option.isSelected()) {
+                        return;
+                    }
+                    BlockedChannelData data = BlockedChannelData.instance(getContext());
+                    for (Video v : rowVideos) {
+                        if (v == null) {
+                            continue;
+                        }
+                        data.addChannel(v.channelId, v.getAuthor());
+                    }
+                    MessageHelpers.showMessage(getContext(), R.string.dislike_batch_channels_done);
+                }, false));
+
+        // Option 3: hide this type (keyword -> BlockedTopicData, Home only)
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.dislike_batch_type),
+                getContext().getString(R.string.dislike_batch_type_desc),
+                option -> {
+                    if (!option.isSelected()) {
+                        return;
+                    }
+                    String groupTitle = mVideo != null ? mVideo.getGroupTitle() : null;
+                    SimpleEditDialog.show(
+                            getContext(),
+                            getContext().getString(R.string.dislike_batch_type),
+                            getContext().getString(R.string.dislike_batch_type_hint),
+                            TextUtils.isEmpty(groupTitle) ? "" : groupTitle,
+                            newValue -> {
+                                if (!TextUtils.isEmpty(newValue) && !TextUtils.isEmpty(newValue.trim())) {
+                                    BlockedTopicData.instance(getContext()).addTopic(newValue.trim());
+                                    MessageHelpers.showMessage(getContext(), R.string.dislike_batch_type_done);
+                                }
+                                return true;
+                            });
+                }, false));
+
+        mDialogPresenter.appendCheckedCategory(
+                getContext().getString(R.string.dislike_batch_title), options);
+        // Refresh Home after the user closes this dialog so all selected filters apply.
+        mDialogPresenter.showDialog(getContext().getString(R.string.dislike_batch_title),
+                () -> BrowsePresenter.instance(getContext()).refresh());
     }
 
     private void markAsNotInterested(String feedbackToken) {
@@ -1182,6 +1281,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             appendNotInterestedButton();
             appendBlockTopicButton();
             appendDislikeGroupButton();
+            appendDislikeBatchButton();
         }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));

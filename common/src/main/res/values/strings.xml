@@ -660,6 +660,23 @@
     <string name="blocked_groups">Blocked categories</string>
     <string name="blocked_groups_manage">Manage blocked categories</string>
     <string name="blocked_groups_current">Tap a category to restore it</string>
+    <!-- Preferred languages (multi-select) -->
+    <string name="preferred_languages">Preferred languages</string>
+    <string name="preferred_languages_manage">Languages you understand</string>
+    <string name="preferred_languages_desc">Non-music videos are hidden unless their audio or subtitles support one of these languages</string>
+    <!-- Batch dislike -->
+    <string name="dislike_batch">None of this batch interests me…</string>
+    <string name="dislike_batch_title">What should I hide from this row?</string>
+    <string name="dislike_batch_videos">These videos</string>
+    <string name="dislike_batch_videos_desc">Hide exactly these videos from Home</string>
+    <string name="dislike_batch_videos_done">Videos hidden from Home</string>
+    <string name="dislike_batch_channels">These channels</string>
+    <string name="dislike_batch_channels_desc">Hide these channels everywhere</string>
+    <string name="dislike_batch_channels_done">Channels blocked</string>
+    <string name="dislike_batch_type">This type</string>
+    <string name="dislike_batch_type_desc">Hide videos with a keyword in the title (Home only)</string>
+    <string name="dislike_batch_type_hint">Enter a keyword for this type (e.g. 美食, 球赛)</string>
+    <string name="dislike_batch_type_done">Type added to filtered words</string>
     <string name="hide_watched_from_home">Hide watched videos from Home</string>
     <string name="hide_watched_from_watch_later">Remove watched videos from Watch later playlist</string>
     <string name="remote_control_dial">Show in YouTube cast list (DIAL)</string>

@@ -8,12 +8,12 @@ import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
-import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedVideoData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PreferredLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
@@ -39,6 +39,7 @@ import java.util.Set;
  *
  * P0 rules (in order):
  *  1. Drop already-watched videos
+ *  1b. Drop videos explicitly hidden by "not interested in this batch" (BlockedVideoData)
  *  2. Drop videos from blocked channels
  *  3. Drop videos matching blocked topic keywords
  *  4. Drop videos from subscribed channels (regular + grouped subscriptions)
@@ -89,10 +90,11 @@ public class HomeFeedFilter {
         final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
         final BlockedGroupData blockedGroups = BlockedGroupData.instance(context);
+        final BlockedVideoData blockedVideos = BlockedVideoData.instance(context);
         final Set<String> subscribedIds = collectSubscribedIds(context);
         final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
         final RecommendTimingData timingData = RecommendTimingData.instance(context);
-        final String userLang = resolveUserLanguage(context);
+        final List<String> preferredLangs = PreferredLanguagesData.instance(context).getAll();
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
@@ -111,8 +113,8 @@ public class HomeFeedFilter {
             }
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
-                    blockedTopics, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts, timingData, userLang));
+                    blockedTopics, blockedVideos, subscribedIds, seenVideoIds, channelCounts,
+                    topicTable, topicCounts, timingData, preferredLangs));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -205,13 +207,14 @@ public class HomeFeedFilter {
                                       Set<String> watchedIds,
                                       BlockedChannelData blockedChannels,
                                       BlockedTopicData blockedTopics,
+                                      BlockedVideoData blockedVideos,
                                       Set<String> subscribedIds,
                                       Set<String> seenVideoIds,
                                       Map<String, Integer> channelCounts,
                                       ChannelTopicTable topicTable,
                                       Map<String, Integer> topicCounts,
                                       RecommendTimingData timingData,
-                                      String userLang) {
+                                      List<String> preferredLangs) {
         if (item == null) {
             return true;
         }
@@ -223,6 +226,11 @@ public class HomeFeedFilter {
 
         // Rule 1: already watched
         if (!Helpers.allNulls(videoId) && watchedIds.contains(videoId)) {
+            return true;
+        }
+
+        // Rule 1b: video explicitly hidden by "not interested in this batch"
+        if (blockedVideos != null && blockedVideos.contains(videoId)) {
             return true;
         }
 
@@ -252,11 +260,11 @@ public class HomeFeedFilter {
             return true;
         }
 
-        // Rule 10 (P2): preferred language — drop videos whose title script clearly
-        // differs from the user's language. Runs before de-dup/caps so filtered
-        // videos don't consume any slot.
+        // Rule 10 (hybrid): preferred language — drop videos whose audio/subtitles
+        // don't support any preferred language (music exempt). Runs before de-dup/caps
+        // so filtered videos don't consume any slot.
         if (timingData != null && timingData.isLangFilterEnabled()
-                && timingData.isLanguageMismatch(item, userLang)) {
+                && shouldDropByLanguage(item, topicTable, preferredLangs)) {
             return true;
         }
 
@@ -295,20 +303,62 @@ public class HomeFeedFilter {
     }
 
     /**
-     * Resolve the user's preferred language code (ISO 639-1) for the language rule.
-     * Priority: explicit audio language -> subtitle language -> system locale.
-     * An empty value means "original/auto" and is treated as unset.
+     * Hybrid language gate (spec v0.2). Returns true when a video should be dropped.
+     *
+     * <ol>
+     *   <li>Quick offline decision: music is exempt; a title script clearly outside
+     *       the preferred set is dropped; latin/unknown can't be resolved offline.</li>
+     *   <li>For cached videos (precise stage from a previous load), use the cached
+     *       decision: not-supported -> drop, supported -> keep.</li>
+     *   <li>For unknown videos, trigger a one-shot background prefetch (result applies
+     *       next Home load) and KEEP the video this time (conservative, no render stall).</li>
+     * </ol>
      */
-    private static String resolveUserLanguage(Context context) {
-        PlayerData playerData = PlayerData.instance(context);
-        String lang = playerData != null ? playerData.getAudioLanguage() : null;
-        if (lang == null || lang.isEmpty()) {
-            lang = playerData != null ? playerData.getSubtitleLanguage() : null;
+    private static boolean shouldDropByLanguage(MediaItem item,
+                                                ChannelTopicTable topicTable,
+                                                List<String> preferredLangs) {
+        if (preferredLangs == null || preferredLangs.isEmpty() || item == null) {
+            return false;
         }
-        if (lang == null || lang.isEmpty()) {
-            lang = LocaleUtility.getCurrentLanguage(context);
+
+        boolean isMusic = isMusicChannel(item, topicTable);
+        int quick = LanguageTrackChecker.quickDecision(item.getTitle(), isMusic, preferredLangs);
+        if (quick == LanguageTrackChecker.ALLOW) {
+            return false;
         }
-        return RecommendTimingData.normalizeLang(lang);
+        if (quick == LanguageTrackChecker.BLOCK) {
+            return true;
+        }
+
+        // UNKNOWN: title script can't decide. Use cached precise result if present.
+        String videoId = item.getVideoId();
+        Boolean cached = LanguageTrackChecker.instance().getCached(videoId);
+        if (cached != null) {
+            return !cached; // cached false (not supported) -> drop
+        }
+
+        // Kick off a one-shot background prefetch; keep the video this round.
+        LanguageTrackChecker.instance().prefetch(videoId, preferredLangs, null);
+        return false;
+    }
+
+    /** A channel is "music" when any of its offline topic tags is a music keyword. */
+    private static boolean isMusicChannel(MediaItem item, ChannelTopicTable topicTable) {
+        if (topicTable == null || item == null) {
+            return false;
+        }
+        List<String> topics = topicTable.getTopics(item.getChannelId());
+        if (topics == null || topics.isEmpty()) {
+            return false;
+        }
+        for (String topic : topics) {
+            if (topic != null && (topic.contains("音乐") || topic.contains("歌曲")
+                    || topic.toLowerCase().contains("music") || topic.contains("J-Pop")
+                    || topic.contains("K-Pop") || topic.contains("MV"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Set<String> collectWatchedIds(Context context) {

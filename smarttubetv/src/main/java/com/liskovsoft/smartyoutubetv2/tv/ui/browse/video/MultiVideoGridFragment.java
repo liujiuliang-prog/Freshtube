@@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.fragments.MultiGridFragment;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.mouse.ContentWheelScroller;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.ArrayList;
@@ -79,6 +80,15 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
         super.onViewCreated(view, savedInstanceState);
 
         removePadding();
+        // Freshtube: enable mouse wheel on the video grid only (grid2).
+        // Grid1 is the channel/category header list; keep its native behavior.
+        ContentWheelScroller.attach(getBrowseGrid2());
+    }
+
+    @Override
+    public void onDestroyView() {
+        ContentWheelScroller.detach(getBrowseGrid2());
+        super.onDestroyView();
     }
 
     @Override

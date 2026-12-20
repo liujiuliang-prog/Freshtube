@@ -27,6 +27,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.fragments.GridFragment;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.mouse.ContentWheelScroller;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.ArrayList;
@@ -65,6 +66,20 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
         if (getMainFragmentAdapter().getFragmentHost() != null) {
             getMainFragmentAdapter().getFragmentHost().notifyDataReady(getMainFragmentAdapter());
         }
+    }
+
+    @Override
+    public void onViewCreated(android.view.View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        // Freshtube: enable mouse wheel on the content grid only. The grid is
+        // created by GridFragment.onViewCreated, so attach after super().
+        ContentWheelScroller.attach(getBrowseGrid());
+    }
+
+    @Override
+    public void onDestroyView() {
+        ContentWheelScroller.detach(getBrowseGrid());
+        super.onDestroyView();
     }
 
     protected VideoGroupPresenter getMainPresenter() {

@@ -27,7 +27,6 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
-import com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputController;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import com.r0adkll.slidr.Slidr;
@@ -53,7 +52,6 @@ public class MotherActivity extends FragmentActivity {
     private boolean mIsOculusQuestFixEnabled;
     private boolean mIsFullscreenModeEnabled;
     private boolean mIsBackPressed;
-    private MouseInputController mMouseInputController;
 
     public interface OnPermissions {
         void onPermissions(int requestCode, String[] permissions, int[] grantResults);
@@ -99,8 +97,6 @@ public class MotherActivity extends FragmentActivity {
 
         mScreensaverManager = new ScreensaverManager(this); // moved below the theme to fix side effects
 
-        mMouseInputController = new MouseInputController(this); // Freshtube: mouse input mapping
-
         //Helpers.addFullscreenListener(this);
 
         initEdgeSlide();
@@ -112,11 +108,6 @@ public class MotherActivity extends FragmentActivity {
             mScreensaverManager.enable();
         }
 
-        // Freshtube: map mouse buttons/wheel before the native chain.
-        if (mMouseInputController != null && mMouseInputController.onGenericMotionEvent(event)) {
-            return true;
-        }
-
         return super.dispatchGenericMotionEvent(event);
     }
 
@@ -124,11 +115,6 @@ public class MotherActivity extends FragmentActivity {
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             mScreensaverManager.enable();
-        }
-
-        // Freshtube: swallow the confirm click that follows a left-button long press.
-        if (mMouseInputController != null && mMouseInputController.onTouchEvent(event)) {
-            return true;
         }
 
         try {

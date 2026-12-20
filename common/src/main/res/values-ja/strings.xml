@@ -842,5 +842,4 @@
     <string name="preferred_languages_manage">わかる言語</string>
     <string name="subtitle_languages_desc">字幕言語（複数選択）。既定では上のUI言語+動画言語に従います。字幕トラックの判定に使用します</string>
     <string name="subtitle_languages_manage">読める字幕言語</string>
-    <string name="mouse_input_controls">マウス操作（左クリック=決定、長押し=メニュー。右クリック=戻る、長押し=ホーム。中クリック=メニュー。ホイール=ページ送り）</string>
 </resources>

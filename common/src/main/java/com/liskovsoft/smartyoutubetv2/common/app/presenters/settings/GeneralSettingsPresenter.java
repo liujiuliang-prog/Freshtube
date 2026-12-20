@@ -494,12 +494,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 option -> mGeneralData.setRemapSToSpeedToggleEnabled(option.isSelected()),
                 mGeneralData.isRemapSToSpeedToggleEnabled()));
 
-        // Freshtube: mouse button/wheel mapping (left tap=OK, left hold=menu,
-        // right tap=back, right hold=home, middle=menu, wheel=page up/down).
-        options.add(UiOptionItem.from(getContext().getString(R.string.mouse_input_controls),
-                option -> mGeneralData.setMouseInputEnabled(option.isSelected()),
-                mGeneralData.isMouseInputEnabled()));
-
         options.add(UiOptionItem.from("Page Up/Down -> Next/Previous",
                 option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
                 mGeneralData.getPageUpDownAction() == GeneralData.ACTION_NEXT_PREVIOUS));

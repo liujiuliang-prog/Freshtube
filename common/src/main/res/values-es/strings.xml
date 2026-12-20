@@ -844,5 +844,4 @@
     <string name="preferred_languages_manage">Idiomas que entiendes</string>
     <string name="subtitle_languages_desc">Idiomas de subtítulos (multiselección). Por defecto siguen los idiomas de interfaz + vídeo superiores. Se usan para juzgar las pistas de subtítulos.</string>
     <string name="subtitle_languages_manage">Idiomas de subtítulos que puedes leer</string>
-    <string name="mouse_input_controls">Controles del ratón (clic izq.=aceptar, mantener=menú; clic der.=atrás, mantener=inicio; clic medio=menú; rueda=pasar página)</string>
 </resources>

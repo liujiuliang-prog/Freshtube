@@ -843,5 +843,4 @@
     <string name="preferred_languages_manage">看得懂的语言</string>
     <string name="subtitle_languages_desc">字幕语言（可多选），默认跟随上方界面语言+视频语言，用于判断字幕轨</string>
     <string name="subtitle_languages_manage">看得懂的字幕语言</string>
-    <string name="mouse_input_controls">鼠标操控（左键单击=确认，长按=菜单；右键短按=返回上级，长按=回主页；中键=菜单；滚轮=上下翻页）</string>
 </resources>

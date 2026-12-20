@@ -86,7 +86,6 @@ public class GeneralData implements ProfileChangeListener {
     private int mLocalDriveBackupFreqDays;
     private List<Video> mOldPinnedItems;
     private boolean mIsRemapSToSpeedToggleEnabled;
-    private boolean mIsMouseInputEnabled;
     private final Runnable mPersistStateInt = this::persistStateInt;
 
     private GeneralData(Context context) {
@@ -227,15 +226,6 @@ public class GeneralData implements ProfileChangeListener {
 
     public void setRemapPlayToOKEnabled(boolean enable) {
         mIsRemapPlayToOKEnabled = enable;
-        persistState();
-    }
-
-    public boolean isMouseInputEnabled() {
-        return mIsMouseInputEnabled;
-    }
-
-    public void setMouseInputEnabled(boolean enable) {
-        mIsMouseInputEnabled = enable;
         persistState();
     }
 
@@ -666,7 +656,6 @@ public class GeneralData implements ProfileChangeListener {
         mLocalDriveBackupFreqDays = Helpers.parseInt(split, 70, 1);
         //mIsRemapFastForwardToSpeedToggleEnabled = Helpers.parseBoolean(split, 71, false);
         mIsRemapSToSpeedToggleEnabled = Helpers.parseBoolean(split, 72, true);
-        mIsMouseInputEnabled = Helpers.parseBoolean(split, 73, true); // Freshtube: mouse input mapping, default on
     }
 
     public void persistNow() {
@@ -692,7 +681,7 @@ public class GeneralData implements ProfileChangeListener {
                 mIsHideWatchedFromNotificationsEnabled, mChangelog, mPlayerExitShortcut, null, mIsFullscreenModeEnabled, null,
                 mIsRememberPinnedPositionEnabled, mSelectedItems, mIsFirstUseTooltipEnabled, mIsDeviceSpecificBackupEnabled, null,
                 null, mSearchExitShortcut, mGDriveBackupFreqDays, mLocalDriveBackupFreqDays, null,
-                mIsRemapSToSpeedToggleEnabled, mIsMouseInputEnabled));
+                mIsRemapSToSpeedToggleEnabled));
     }
 
     @Override

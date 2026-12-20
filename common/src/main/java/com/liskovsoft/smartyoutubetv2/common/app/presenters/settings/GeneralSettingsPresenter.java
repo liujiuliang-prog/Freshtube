@@ -24,7 +24,6 @@ import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
-import com.liskovsoft.smartyoutubetv2.common.prefs.PreferredLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.NetworkData;
@@ -85,7 +84,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         appendHideContent(settingsPresenter);
         appendFilterWordsButton(settingsPresenter);
         appendBlockedGroupsButton(settingsPresenter);
-        appendPreferredLanguagesButton(settingsPresenter);
         appendAppExitCategory(settingsPresenter);
         appendBackgroundPlaybackCategory(settingsPresenter);
         appendScreenDimmingCategory(settingsPresenter);
@@ -261,52 +259,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
         dialog.appendRadioCategory(getContext().getString(R.string.blocked_groups_current), groups);
         dialog.showDialog(getContext().getString(R.string.blocked_groups));
-    }
-
-    /**
-     * FreshQueue: multi-select of languages the user understands. Non-music Home
-     * videos are kept only if their audio or subtitles support one of these.
-     */
-    private void appendPreferredLanguagesButton(AppDialogPresenter settingsPresenter) {
-        settingsPresenter.appendSingleButton(UiOptionItem.from(
-                getContext().getString(R.string.preferred_languages_manage),
-                option -> showPreferredLanguagesDialog()));
-    }
-
-    private void showPreferredLanguagesDialog() {
-        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
-        final PreferredLanguagesData data = PreferredLanguagesData.instance(getContext());
-
-        // Curated list of common languages; code is normalized to ISO 639-1 by the data class.
-        String[][] langs = {
-                {"中文 (Chinese)", "zh"},
-                {"English", "en"},
-                {"日本語 (Japanese)", "ja"},
-                {"한국어 (Korean)", "ko"},
-                {"Español (Spanish)", "es"},
-                {"Français (French)", "fr"},
-                {"Deutsch (German)", "de"},
-                {"Русский (Russian)", "ru"},
-                {"Português (Portuguese)", "pt"},
-                {"Italiano (Italian)", "it"},
-                {"العربية (Arabic)", "ar"},
-                {"हिन्दी (Hindi)", "hi"}
-        };
-
-        List<OptionItem> options = new ArrayList<>();
-        for (final String[] lang : langs) {
-            options.add(UiOptionItem.from(lang[0], option -> {
-                if (option.isSelected()) {
-                    data.add(lang[1]);
-                } else {
-                    data.remove(lang[1]);
-                }
-            }, data.contains(lang[1])));
-        }
-
-        dialog.appendCheckedCategory(
-                getContext().getString(R.string.preferred_languages_desc), options);
-        dialog.showDialog(getContext().getString(R.string.preferred_languages));
     }
 
     private void appendContextMenuItemsCategory(AppDialogPresenter settingsPresenter) {

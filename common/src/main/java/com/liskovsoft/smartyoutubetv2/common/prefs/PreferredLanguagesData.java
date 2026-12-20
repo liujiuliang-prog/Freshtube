@@ -24,6 +24,10 @@ import java.util.TreeSet;
  */
 public class PreferredLanguagesData implements ProfileChangeListener {
     private static final String PREFERRED_LANGUAGES_DATA = "preferred_languages_data";
+    // Distinguishes "never configured" (seed system language) from "user cleared it on purpose"
+    // (keep empty, i.e. language filter off). Without this, clearing all languages would be
+    // undone on next launch and a Korean system locale would silently re-enable Korean filtering.
+    private static final String PREFERRED_LANGUAGES_CONFIGURED = "preferred_languages_configured";
     @SuppressLint("StaticFieldLeak")
     private static PreferredLanguagesData sInstance;
     private final AppPrefs mPrefs;
@@ -39,7 +43,9 @@ public class PreferredLanguagesData implements ProfileChangeListener {
         mPrefs = AppPrefs.instance(context);
         mPrefs.addListener(this);
         restoreState();
-        if (mLangs.isEmpty()) {
+        boolean configured = mPrefs.getBoolean(PREFERRED_LANGUAGES_CONFIGURED, false);
+        if (!configured && mLangs.isEmpty()) {
+            // Never configured: seed the system language once as a sensible default.
             seedWithSystemLanguage(context);
         }
     }
@@ -69,6 +75,7 @@ public class PreferredLanguagesData implements ProfileChangeListener {
             return;
         }
         mLangs.add(code);
+        markConfigured();
         persistState();
         notifyListeners();
     }
@@ -79,8 +86,14 @@ public class PreferredLanguagesData implements ProfileChangeListener {
             return;
         }
         mLangs.remove(code);
+        markConfigured();
         persistState();
         notifyListeners();
+    }
+
+    /** Called whenever the user edits the set (including clearing it to zero). */
+    private void markConfigured() {
+        mPrefs.putBoolean(PREFERRED_LANGUAGES_CONFIGURED, true);
     }
 
     public boolean contains(String lang) {

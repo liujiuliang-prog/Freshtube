@@ -800,6 +800,9 @@
     <string name="feedback_cloud_sync_title">동기화 코드 (선택)</string>
     <string name="feedback_cloud_sync_desc">규칙을 공유할 기기에 같은 6자 코드를 입력하세요. 비우면 이 기기 전용 익명 ID를 사용합니다.</string>
     <string name="feedback_cloud_sync_hint">6자리 영문과 숫자</string>
+    <string name="feedback_cloud_apikey_title">공유 키 (선택)</string>
+    <string name="feedback_cloud_apikey_desc">Worker에 액세스 키를 설정했다면 입력하세요. 설정하지 않았다면 비워 두세요.</string>
+    <string name="feedback_cloud_apikey_hint">32자리 키</string>
     <string name="feedback_cloud_config_saved">클라우드 설정을 저장했습니다</string>
     <string name="subtype_tutorial">튜토리얼</string>
     <string name="subtype_match">경기</string>

@@ -801,6 +801,9 @@
     <string name="feedback_cloud_sync_title">同步码（可选）</string>
     <string name="feedback_cloud_sync_desc">在需要共享规则的多台设备上填同一个 6 位码；留空则本机使用独立匿名 ID。</string>
     <string name="feedback_cloud_sync_hint">6 位字母或数字</string>
+    <string name="feedback_cloud_apikey_title">共享密钥（可选）</string>
+    <string name="feedback_cloud_apikey_desc">如果你的 Worker 设了访问密钥，在这里填入；没设则留空。</string>
+    <string name="feedback_cloud_apikey_hint">32 位密钥</string>
     <string name="feedback_cloud_config_saved">云端反馈设置已保存</string>
     <string name="subtype_tutorial">教学</string>
     <string name="subtype_match">比赛</string>

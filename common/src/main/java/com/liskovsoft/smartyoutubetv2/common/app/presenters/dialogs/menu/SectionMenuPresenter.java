@@ -231,6 +231,21 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
                 identity.getSyncCode() == null ? "" : identity.getSyncCode(),
                 code -> {
                     identity.setSyncCode(code == null ? "" : code.trim());
+                    showApiKeyDialog(identity);
+                    return true;
+                });
+    }
+
+    private void showApiKeyDialog(CloudUserIdentity identity) {
+        SimpleEditDialog.showWithDesc(
+                getContext(),
+                getContext().getString(R.string.feedback_cloud_apikey_title),
+                getContext().getString(R.string.feedback_cloud_apikey_desc),
+                getContext().getString(R.string.feedback_cloud_apikey_hint),
+                identity.getApiKey() == null ? "" : identity.getApiKey(),
+                key -> {
+                    identity.setApiKey(key == null ? "" : key.trim());
+                    sCloudRulesFetched = false; // re-fetch with new credentials
                     MessageHelpers.showMessage(getContext(), R.string.feedback_cloud_config_saved);
                     return true;
                 });

@@ -691,6 +691,9 @@
     <string name="feedback_cloud_sync_title">Sync code (optional)</string>
     <string name="feedback_cloud_sync_desc">Set the same 6-character code on devices that should share rules. Leave empty for a private anonymous ID on this device.</string>
     <string name="feedback_cloud_sync_hint">6 characters, letters and numbers</string>
+    <string name="feedback_cloud_apikey_title">Shared key (optional)</string>
+    <string name="feedback_cloud_apikey_desc">Enter the access key for your Worker if you set one. Leave empty if your Worker has no key.</string>
+    <string name="feedback_cloud_apikey_hint">32-character key</string>
     <string name="feedback_cloud_config_saved">Cloud feedback settings saved</string>
     <string name="subtype_tutorial">Tutorial</string>
     <string name="subtype_match">Match</string>

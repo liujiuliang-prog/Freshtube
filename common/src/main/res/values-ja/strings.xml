@@ -800,6 +800,9 @@
     <string name="feedback_cloud_sync_title">同期コード（任意）</string>
     <string name="feedback_cloud_sync_desc">ルールを共有する端末に同じ 6 文字コードを入力。空欄ならこの端末だけの匿名 ID を使います。</string>
     <string name="feedback_cloud_sync_hint">6 文字の英数字</string>
+    <string name="feedback_cloud_apikey_title">共有キー（任意）</string>
+    <string name="feedback_cloud_apikey_desc">Worker にアクセスキーを設定した場合は入力してください。未設定なら空のままにしてください。</string>
+    <string name="feedback_cloud_apikey_hint">32 文字のキー</string>
     <string name="feedback_cloud_config_saved">クラウド設定を保存しました</string>
     <string name="subtype_tutorial">チュートリアル</string>
     <string name="subtype_match">試合</string>

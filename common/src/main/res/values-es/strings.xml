@@ -802,6 +802,9 @@
     <string name="feedback_cloud_sync_title">Codigo de sincronizacion (opcional)</string>
     <string name="feedback_cloud_sync_desc">Usa el mismo codigo de 6 caracteres en los dispositivos que deben compartir reglas. Dejalo vacio para un ID anonimo propio de este dispositivo.</string>
     <string name="feedback_cloud_sync_hint">6 caracteres, letras y numeros</string>
+    <string name="feedback_cloud_apikey_title">Clave compartida (opcional)</string>
+    <string name="feedback_cloud_apikey_desc">Introduce la clave de acceso de tu Worker si la configuraste. Dejala vacia si no tiene clave.</string>
+    <string name="feedback_cloud_apikey_hint">Clave de 32 caracteres</string>
     <string name="feedback_cloud_config_saved">Ajustes de nube guardados</string>
     <string name="subtype_tutorial">Tutorial</string>
     <string name="subtype_match">Partido</string>

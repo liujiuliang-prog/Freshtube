@@ -162,7 +162,7 @@
     <string name="subscribe_to_channel">Subskrybuj Kanał</string>
     <string name="wait_data_loading">Proszę czekać, trwa ładowanie danych…</string>
     <string name="auto_frame_rate_pause">Automatyczna liczba klatek na sekundę (wstrzymaj podczas przełączania)</string>
-    <string name="auto_frame_rate_applying">Stosowanie automatycznej liczby klatek na sekundę %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Stosowanie automatycznej liczby klatek na sekundę %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Przesunięcie dźwięku</string>
     <string name="player_remember_speed">Zapamiętuj prędkość</string>
     <string name="mark_channel_as_watched">Oznacz jako obejrzane</string>
@@ -367,9 +367,9 @@
     <string name="proxy_credentials_invalid">Nieprawidłowy użytkownik lub hasło</string>
     <string name="proxy_test_aborted">Test został przerwany, wprowadź prawidłowe ustawienia proxy</string>
     <string name="proxy_application_aborted">Wprowadź prawidłowe ustawienia proxy</string>
-    <string name="proxy_test_start">Test #%d: %s …</string>
-    <string name="proxy_test_error">Błąd #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Test #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Błąd #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Adres pliku konfiguracyjnego (*.ovpn)</string>
     <string name="enable_openvpn">Używaj OpenVPN</string>
     <string name="openvpn_settings_title">Ustawienia OpenVPN</string>

@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">Բաժանորդագրվել ալիքին</string>
     <string name="wait_data_loading">Խնդրում ենք սպասել, տվյալները բեռնվում են…</string>
     <string name="auto_frame_rate_pause">Ավտոմատ կադրերի հաճախականություն (դադար փոխարկելիս)</string>
-    <string name="auto_frame_rate_applying">Կիրառվում է ավտոմատ կադրերի հաճախականությունը %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Կիրառվում է ավտոմատ կադրերի հաճախականությունը %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Ձայնի ուշացում</string>
     <string name="player_remember_speed">Հիշել արագությունը</string>
     <string name="mark_channel_as_watched">Նշել որպես դիտված</string>
@@ -377,9 +377,9 @@
     <string name="proxy_credentials_invalid">Անվավեր օգտանուն կամ գաղտնաբառ։</string>
     <string name="proxy_test_aborted">Ստուգումը ընդհատվեց, նախ ուղղեք պրոքսիի կարգավորումները։</string>
     <string name="proxy_application_aborted">Նախ ուղղեք պրոքսիի կարգավորումները։</string>
-    <string name="proxy_test_start">Ստուգում #%d. %s …</string>
-    <string name="proxy_test_error">Սխալ #%d. %s</string>
-    <string name="proxy_test_status">Կարգավիճակ #%d. %s %d %s</string>
+    <string name="proxy_test_start">Ստուգում #%1$d. %2$s …</string>
+    <string name="proxy_test_error">Սխալ #%1$d. %2$s</string>
+    <string name="proxy_test_status">Կարգավիճակ #%1$d. %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Կազմաձևի ֆայլի հասցե (*.ovpn)</string>
     <string name="enable_openvpn">Օգտագործել OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN-ի կարգավորումներ</string>

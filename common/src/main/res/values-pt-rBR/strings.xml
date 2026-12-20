@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">Inscrever-se no canal</string>
     <string name="wait_data_loading">Por favor, aguarde enquanto os dados são carregados...</string>
     <string name="auto_frame_rate_pause">Taxa de Quadros Automática (pausar ao trocar)</string>
-    <string name="auto_frame_rate_applying">Aplicando taxa de quadros automática %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Aplicando taxa de quadros automática %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Sincronização de áudio</string>
     <string name="player_remember_speed">Lembrar velocidade</string>
     <string name="mark_channel_as_watched">Marcar como assistido</string>
@@ -376,9 +376,9 @@
     <string name="proxy_credentials_invalid">Nome de usuário ou senha inválidos.</string>
     <string name="proxy_test_aborted">Teste abortado, por favor, corrija as configurações de proxy primeiro.</string>
     <string name="proxy_application_aborted">Por favor, corrija as configurações de proxy primeiro.</string>
-    <string name="proxy_test_start">Teste #%d: %s...</string>
-    <string name="proxy_test_error">Erro #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Teste #%1$d: %2$s...</string>
+    <string name="proxy_test_error">Erro #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Endereço de arquivo Config (*.ovpn)</string>
     <string name="enable_openvpn">Utilizar a OpenVPN</string>
     <string name="openvpn_settings_title">Configurações da OpenVPN</string>

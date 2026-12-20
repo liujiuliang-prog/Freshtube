@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">Abonēt kanālu</string>
     <string name="wait_data_loading">Lūdzu, uzgaidiet, kamēr tiek ielādēti dati…</string>
     <string name="auto_frame_rate_pause">Automātiskais kadru ātrums (pauze pārslēdzot)</string>
-    <string name="auto_frame_rate_applying">Tiek lietots automātiskais kadru ātrums %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Tiek lietots automātiskais kadru ātrums %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Audio aizture</string>
     <string name="player_remember_speed">Atcerēties ātrumu</string>
     <string name="mark_channel_as_watched">Atzīmēt kā skatītu</string>
@@ -377,9 +377,9 @@
     <string name="proxy_credentials_invalid">Nederīgs lietotājvārds vai parole.</string>
     <string name="proxy_test_aborted">Pārbaude pārtraukta, lūdzu, vispirms labojiet starpniekservera iestatījumus.</string>
     <string name="proxy_application_aborted">Lūdzu, vispirms labojiet starpniekservera iestatījumus.</string>
-    <string name="proxy_test_start">Pārbaude #%d: %s …</string>
-    <string name="proxy_test_error">Kļūda #%d: %s</string>
-    <string name="proxy_test_status">Statuss #%d: %s %d %s</string>
+    <string name="proxy_test_start">Pārbaude #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Kļūda #%1$d: %2$s</string>
+    <string name="proxy_test_status">Statuss #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Konfigurācijas faila adrese (*.ovpn)</string>
     <string name="enable_openvpn">Izmantot OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN iestatījumi</string>

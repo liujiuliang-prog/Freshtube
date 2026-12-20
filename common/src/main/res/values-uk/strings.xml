@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Підписатися на канал</string>
     <string name="wait_data_loading">Зачекайте поки дані завантажуються…</string>
     <string name="auto_frame_rate_pause">Auto Frame Rate (пауза при перемиканні)</string>
-    <string name="auto_frame_rate_applying">Застосовується автофреймрейт %sx%s@%s</string>
+    <string name="auto_frame_rate_applying">Застосовується автофреймрейт %1$sx%2$s@%3$s</string>
     <string name="audio_shift">Зміщення аудіо</string>
     <string name="player_remember_speed">Запам\'ятовувати швидкість</string>
     <string name="mark_channel_as_watched">Позначити як переглянуте</string>
@@ -374,9 +374,9 @@
     <string name="proxy_credentials_invalid">Неприпустиме ім\'я користувача або пароль.</string>
     <string name="proxy_test_aborted">Тест скасовано, спершу виправте налаштування проксі.</string>
     <string name="proxy_application_aborted">Будь ласка, спершу виправте налаштування проксі.</string>
-    <string name="proxy_test_start">Тест#%d: %s …</string>
-    <string name="proxy_test_error">Помилка #%d: %s</string>
-    <string name="proxy_test_status">Статус#%d: %s %d %s</string>
+    <string name="proxy_test_start">Тест#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Помилка #%1$d: %2$s</string>
+    <string name="proxy_test_status">Статус#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Адреса файла конфігурації (*.ovpn)</string>
     <string name="enable_openvpn">Використовувати OpenVPN</string>
     <string name="openvpn_settings_title">Налаштування OpenVPN</string>

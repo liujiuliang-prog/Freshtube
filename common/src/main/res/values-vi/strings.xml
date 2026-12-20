@@ -153,7 +153,7 @@
     <string name="subscribe_to_channel">Đăng ký kênh</string>
     <string name="wait_data_loading">Vui lòng đợi trong khi dữ liệu đang tải…</string>
     <string name="auto_frame_rate_pause">Tốc độ khung hình tự động (tạm dừng khi chuyển đổi)</string>
-    <string name="auto_frame_rate_applying">Áp dụng tốc độ khung hình tự động %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Áp dụng tốc độ khung hình tự động %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Dịch chuyển âm thanh</string>
     <string name="player_remember_speed">Ghi nhớ tốc độ</string>
     <string name="mark_channel_as_watched">Đánh dấu là đã xem</string>
@@ -303,9 +303,9 @@
     <string name="openvpn_settings_title">Cài đặt OpenVPN</string>
     <string name="enable_openvpn">Sử dụng OpenVPN</string>
     <string name="openvpn_config_address_hint">Địa chỉ tệp cấu hình (*.ovpn)</string>
-    <string name="proxy_test_start">Kiểm tra #%d: %s …</string>
-    <string name="proxy_test_error">Lỗi #%d: %s</string>
-    <string name="proxy_test_status">Trạng thái #%d: %s %d %s</string>
+    <string name="proxy_test_start">Kiểm tra #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Lỗi #%1$d: %2$s</string>
+    <string name="proxy_test_status">Trạng thái #%1$d: %2$s %3$d %4$s</string>
     <string name="proxy_test_cancelled">Kiểm tra#%d: đã bị hủy bỏ.</string>
     <string name="keyboard_auto_show">Hiển thị bàn phím tự động</string>
     <string name="msg_player_error_source2">Liên kết không hoạt động hoặc thời gian của thiết bị không chính xác.\nThông thường thì đây là lỗi từ ứng dụng.</string>

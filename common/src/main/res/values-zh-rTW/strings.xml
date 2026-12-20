@@ -158,7 +158,7 @@
     <string name="subscribe_to_channel">訂閱頻道</string>
     <string name="wait_data_loading">資料正在讀取中，請稍候…</string>
     <string name="auto_frame_rate_pause">暫停自動畫面更新率切換</string>
-    <string name="auto_frame_rate_applying">套用自動畫面更新率 %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">套用自動畫面更新率 %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">音訊轉換</string>
     <string name="player_remember_speed">記住速度</string>
     <string name="mark_channel_as_watched">標記為已觀看</string>
@@ -344,9 +344,9 @@
     <string name="proxy_credentials_invalid">使用者名稱或密碼無效。</string>
     <string name="proxy_test_aborted">已中止測試，請先修正 Proxy 設定。</string>
     <string name="proxy_application_aborted">請先更正 Proxy 設定。</string>
-    <string name="proxy_test_start">測試 #%d：%s…</string>
-    <string name="proxy_test_error">錯誤 #%d：%s</string>
-    <string name="proxy_test_status">結果 #%d：%s %d %s</string>
+    <string name="proxy_test_start">測試 #%1$d：%2$s…</string>
+    <string name="proxy_test_error">錯誤 #%1$d：%2$s</string>
+    <string name="proxy_test_status">結果 #%1$d：%2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">設定檔位置（*.ovpn）</string>
     <string name="enable_openvpn">使用 OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN 設定</string>

@@ -11,6 +11,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PreferredLanguagesData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubtitleLanguagesData;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,6 +20,22 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 public class LanguageSettingsPresenter extends BasePresenter<Void> {
+    // Curated list of common languages; codes are normalized to ISO 639-1 by the data classes.
+    private static final String[][] SUPPORTED_LANGS = {
+            {"中文 (Chinese)", "zh"},
+            {"English", "en"},
+            {"日本語 (Japanese)", "ja"},
+            {"한국어 (Korean)", "ko"},
+            {"Español (Spanish)", "es"},
+            {"Français (French)", "fr"},
+            {"Deutsch (German)", "de"},
+            {"Русский (Russian)", "ru"},
+            {"Português (Portuguese)", "pt"},
+            {"Italiano (Italian)", "it"},
+            {"العربية (Arabic)", "ar"},
+            {"हिन्दी (Hindi)", "hi"}
+    };
+
     private final LocaleUpdater mLangUpdater;
     private boolean mRestartApp;
     private final Runnable mOnFinish = () -> {
@@ -43,6 +60,7 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
         appendLanguageCategory(settingsPresenter);
         appendCountryCategory(settingsPresenter);
         appendPreferredLanguagesCategory(settingsPresenter);
+        appendSubtitleLanguagesCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_language_country), mOnFinish);
     }
@@ -100,33 +118,14 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
     }
 
     /**
-     * Multi-select list of languages the user can understand. This set drives the
-     * Home recommendation language pre-filter directly (PreferredLanguagesData),
-     * independent of the single-select UI/display language above. Keeping them
-     * separate means the display language never silently decides what is recommended
-     * (e.g. a Korean IP no longer overrides the user's chosen understanding set).
+     * Layer 2 — video languages (multi-select). Drives the Home title/audio gate.
+     * While unconfigured, follows the UI language dynamically; once edited, fixed.
      */
     private void appendPreferredLanguagesCategory(AppDialogPresenter settingsPresenter) {
         final PreferredLanguagesData data = PreferredLanguagesData.instance(getContext());
 
-        // Curated list of common languages; codes are normalized to ISO 639-1 by the data class.
-        String[][] langs = {
-                {"中文 (Chinese)", "zh"},
-                {"English", "en"},
-                {"日本語 (Japanese)", "ja"},
-                {"한국어 (Korean)", "ko"},
-                {"Español (Spanish)", "es"},
-                {"Français (French)", "fr"},
-                {"Deutsch (German)", "de"},
-                {"Русский (Russian)", "ru"},
-                {"Português (Portuguese)", "pt"},
-                {"Italiano (Italian)", "it"},
-                {"العربية (Arabic)", "ar"},
-                {"हिन्दी (Hindi)", "hi"}
-        };
-
         List<OptionItem> options = new ArrayList<>();
-        for (final String[] lang : langs) {
+        for (final String[] lang : SUPPORTED_LANGS) {
             options.add(UiOptionItem.from(lang[0], option -> {
                 if (option.isSelected()) {
                     data.add(lang[1]);
@@ -135,9 +134,42 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
                 }
             }, data.contains(lang[1])));
         }
-
         settingsPresenter.appendCheckedCategory(
                 getContext().getString(R.string.preferred_languages_desc), options);
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.lang_follow_default_video),
+                option -> {
+                    data.resetToDefault();
+                    MessageHelpers.showLongMessage(getContext(), R.string.lang_reset_done);
+                }));
+    }
+
+    /**
+     * Layer 3 — subtitle languages (multi-select). Drives the Home subtitle-track gate.
+     * While unconfigured, follows UI ∪ video languages dynamically; once edited, fixed.
+     * Used only by recommendation filtering, not by the player's subtitle selection.
+     */
+    private void appendSubtitleLanguagesCategory(AppDialogPresenter settingsPresenter) {
+        final SubtitleLanguagesData data = SubtitleLanguagesData.instance(getContext());
+
+        List<OptionItem> options = new ArrayList<>();
+        for (final String[] lang : SUPPORTED_LANGS) {
+            options.add(UiOptionItem.from(lang[0], option -> {
+                if (option.isSelected()) {
+                    data.add(lang[1]);
+                } else {
+                    data.remove(lang[1]);
+                }
+            }, data.contains(lang[1])));
+        }
+        settingsPresenter.appendCheckedCategory(
+                getContext().getString(R.string.subtitle_languages_desc), options);
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.lang_follow_default_subtitle),
+                option -> {
+                    data.resetToDefault();
+                    MessageHelpers.showLongMessage(getContext(), R.string.lang_reset_done);
+                }));
     }
 
     /**

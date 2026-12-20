@@ -162,7 +162,7 @@
     <string name="subscribe_to_channel">Abonohu në kanal</string>
     <string name="wait_data_loading">Prit që të dhënat të ngarkohen…</string>
     <string name="auto_frame_rate_pause">Frekuenca pamore automatike (pezullo gjatë ndryshimit)</string>
-    <string name="auto_frame_rate_applying">Apliko frekuencën pamore automatike %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Apliko frekuencën pamore automatike %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Modifiko tingullin</string>
     <string name="player_remember_speed">Mbaj mend shpejtësinë</string>
     <string name="mark_channel_as_watched">Shëno si të shikuar</string>
@@ -367,9 +367,9 @@
     <string name="proxy_credentials_invalid">Emri i përdoruesit ose fjalëkalimi i pavlefshëm.</string>
     <string name="proxy_test_aborted">Prova u ndërpre, të lutem së pari rregullo cilësimet e ndërmjetësit.</string>
     <string name="proxy_application_aborted">Të lutem, së pari rregullo cilësimet e ndërmjetësit tënd.</string>
-    <string name="proxy_test_start">Prova #%d: %s …</string>
-    <string name="proxy_test_error">Gabimi #%d: %s</string>
-    <string name="proxy_test_status">Gjendja #%d: %s %d %s</string>
+    <string name="proxy_test_start">Prova #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Gabimi #%1$d: %2$s</string>
+    <string name="proxy_test_status">Gjendja #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Adresa e skedarit të konfigurimit(*.ovpn)</string>
     <string name="enable_openvpn">Përdor OpenVPN</string>
     <string name="openvpn_settings_title">Cilësimet e OpenVPN</string>

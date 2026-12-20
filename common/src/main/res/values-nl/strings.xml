@@ -164,7 +164,7 @@
     <string name="subscribe_to_channel">Abonneren</string>
     <string name="wait_data_loading">Bezig met laden van gegevens…</string>
     <string name="auto_frame_rate_pause">Automatische framerate (pauze)</string>
-    <string name="auto_frame_rate_applying">Bezig met toepassen van automatische framerate \‘%sx%s\@%s\’</string>
+    <string name="auto_frame_rate_applying">Bezig met toepassen van automatische framerate \‘%1$sx%2$s\@%3$s\’</string>
     <string name="audio_shift">Audiosynchronisatie</string>
     <string name="player_remember_speed">Videosnelheid onthouden</string>
     <string name="mark_channel_as_watched">Markeren als bekeken</string>
@@ -370,9 +370,9 @@
     <string name="proxy_credentials_invalid">ongeldige gebruikersnaam of wachtwoord.</string>
     <string name="proxy_test_aborted">Test afgebroken, repareer eerst de proxy-instellingen.</string>
     <string name="proxy_application_aborted">Corrigeer eerst de proxy-instellingen.</string>
-    <string name="proxy_test_start">Test#%d: %s …</string>
-    <string name="proxy_test_error">Error#%d: %s</string>
-    <string name="proxy_test_status">Status#%d: %s %d %s</string>
+    <string name="proxy_test_start">Test#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Error#%1$d: %2$s</string>
+    <string name="proxy_test_status">Status#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Adres configuratiebestand (*.ovpn)</string>
     <string name="enable_openvpn">Gebruik OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN Settings</string>

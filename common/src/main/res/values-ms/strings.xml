@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Langgan saluran</string>
     <string name="wait_data_loading">Sila tunggu semasa data sedang dimuatkan…</string>
     <string name="auto_frame_rate_pause">Kadar Bingkai Auto (jeda semasa bertukar)</string>
-    <string name="auto_frame_rate_applying">Menggunakan kadar bingkai auto %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Menggunakan kadar bingkai auto %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Kelewatan audio</string>
     <string name="player_remember_speed">Ingat kelajuan</string>
     <string name="mark_channel_as_watched">Tandakan sebagai ditonton</string>
@@ -378,9 +378,9 @@
     <string name="proxy_credentials_invalid">Nama pengguna atau kata laluan tidak sah.</string>
     <string name="proxy_test_aborted">Ujian dibatalkan, sila betulkan tetapan proksi dahulu.</string>
     <string name="proxy_application_aborted">Sila betulkan tetapan proksi dahulu.</string>
-    <string name="proxy_test_start">Ujian #%d: %s …</string>
-    <string name="proxy_test_error">Ralat #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Ujian #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Ralat #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Alamat fail konfigurasi (*.ovpn)</string>
     <string name="enable_openvpn">Gunakan OpenVPN</string>
     <string name="openvpn_settings_title">Tetapan OpenVPN</string>

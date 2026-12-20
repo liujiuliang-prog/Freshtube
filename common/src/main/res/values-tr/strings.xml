@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Kanala abone ol</string>
     <string name="wait_data_loading">Lütfen veriler yüklenirken bekleyin…</string>
     <string name="auto_frame_rate_pause">Otomatik kare hızı değişim duraklaması</string>
-    <string name="auto_frame_rate_applying">Otomatik kare hızı uygulanıyor: %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Otomatik kare hızı uygulanıyor: %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Ses kaydırma</string>
     <string name="player_remember_speed">Hızı hatırla</string>
     <string name="mark_channel_as_watched">İzlendi olarak işaretle</string>
@@ -378,9 +378,9 @@
     <string name="proxy_credentials_invalid">Hatalı kullanıcı adı ya da şifre.</string>
     <string name="proxy_test_aborted">Test durduruldu, lütfen önce vekil sunucu ayarlarını düzeltin.</string>
     <string name="proxy_application_aborted">Lütfen önce vekil sunucu ayarlarını düzeltin.</string>
-    <string name="proxy_test_start">Test#%d: %s …</string>
-    <string name="proxy_test_error">Hata#%d: %s</string>
-    <string name="proxy_test_status">Durum#%d: %s %d %s</string>
+    <string name="proxy_test_start">Test#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Hata#%1$d: %2$s</string>
+    <string name="proxy_test_status">Durum#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Yapılandırma dosya adresi (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN kullan</string>
     <string name="openvpn_settings_title">OpenVPN Ayarları</string>

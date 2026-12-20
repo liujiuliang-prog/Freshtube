@@ -154,7 +154,7 @@
     <string name="subscribe_to_channel">ఛానెల్‌కు సభ్యత్వాన్ని పొందండి</string>
     <string name="wait_data_loading">డేటా లోడ్ అవుతున్నప్పుడు వేచి ఉండండి…</string>
     <string name="auto_frame_rate_pause">ఆటో ఫ్రేమ్ రేటు విరామం</string>
-    <string name="auto_frame_rate_applying">ఆటో ఫ్రేమ్ రేటు %sx %s @ %s ను వర్తింపజేస్తోంది</string>
+    <string name="auto_frame_rate_applying">ఆటో ఫ్రేమ్ రేటు %1$sx %2$s @ %3$s ను వర్తింపజేస్తోంది</string>
     <string name="audio_shift">ఆడియో షిఫ్ట్</string>
     <string name="player_remember_speed">వేగం గుర్తుంచుకో</string>
     <string name="mark_channel_as_watched">చూసినట్లుగా గుర్తించండి</string>
@@ -381,9 +381,9 @@
     <string name="proxy_credentials_invalid">చెల్లని వినియోగదారు పేరు లేదా పాస్‌వర్డ్.</string>
     <string name="proxy_test_aborted">పరీక్ష ఆపివేయబడింది, దయచేసి ముందుగా ప్రాక్సీ సెట్టింగ్‌లను సరిచేయండి.</string>
     <string name="proxy_application_aborted">దయచేసి ముందుగా ప్రాక్సీ సెట్టింగ్‌లను సరిచేయండి.</string>
-    <string name="proxy_test_start">పరీక్ష #%d: %s …</string>
-    <string name="proxy_test_error">లోపం #%d: %s</string>
-    <string name="proxy_test_status">స్థితి #%d: %s %d %s</string>
+    <string name="proxy_test_start">పరీక్ష #%1$d: %2$s …</string>
+    <string name="proxy_test_error">లోపం #%1$d: %2$s</string>
+    <string name="proxy_test_status">స్థితి #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">కాన్ఫిగ్ ఫైల్ చిరునామా (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN ఉపయోగించండి</string>
     <string name="openvpn_settings_title">OpenVPN సెట్టింగ్‌లు</string>

@@ -165,7 +165,7 @@
     <string name="subscribe_to_channel">Subscribe channel</string>
     <string name="wait_data_loading">Harap tunggu sementara data sedang dimuat…</string>
     <string name="auto_frame_rate_pause">Jeda kecepatan bingkai otomatis</string>
-    <string name="auto_frame_rate_applying">Menerapkan kecepatan bingkai otomatis %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Menerapkan kecepatan bingkai otomatis %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Delay audio</string>
     <string name="player_remember_speed">Ingat kecepatan video</string>
     <string name="mark_channel_as_watched">Tandai sudah ditonton</string>
@@ -692,9 +692,9 @@
     <string name="volume">Volume %s%%</string>
     <string name="action_pip">PIP</string>
     <string name="proxy_test_btn">Pengujian</string>
-    <string name="proxy_test_start">Pengujian #%d: %s …</string>
-    <string name="proxy_test_error">Eror #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Pengujian #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Eror #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="player_volume">Volume</string>
     <string name="remove_playlist_fmt">Hapus permanen %s\?</string>
     <string name="create_playlist_note">CATATAN: Tidak akan terlihat di aplikasi resmi YouTube</string>

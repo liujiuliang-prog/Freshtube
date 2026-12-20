@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Subscribe to the channel</string>
     <string name="wait_data_loading">Please wait while data is loading…</string>
     <string name="auto_frame_rate_pause">Auto Frame Rate (pause when switching)</string>
-    <string name="auto_frame_rate_applying">Applying auto frame rate %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Applying auto frame rate %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Audio delay</string>
     <string name="player_remember_speed">Remember speed</string>
     <string name="mark_channel_as_watched">Mark as watched</string>
@@ -378,9 +378,9 @@
     <string name="proxy_credentials_invalid">Invalid username or password.</string>
     <string name="proxy_test_aborted">Test aborted, please fix proxy settings first.</string>
     <string name="proxy_application_aborted">Please correct proxy settings first.</string>
-    <string name="proxy_test_start">Test #%d: %s …</string>
-    <string name="proxy_test_error">Error #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Test #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Error #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Config file address (*.ovpn)</string>
     <string name="enable_openvpn">Use OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN Settings</string>
@@ -663,7 +663,12 @@
     <!-- Preferred languages (multi-select) -->
     <string name="preferred_languages">Preferred languages</string>
     <string name="preferred_languages_manage">Languages you understand</string>
-    <string name="preferred_languages_desc">Non-music videos are hidden unless their audio or subtitles support one of these languages</string>
+    <string name="preferred_languages_desc">Video languages (multi-select). By default follows the UI language above. Used to judge video title/audio.</string>
+    <string name="subtitle_languages_manage">Subtitle languages you can read</string>
+    <string name="subtitle_languages_desc">Subtitle languages (multi-select). By default follows UI + video languages above. Used to judge subtitle tracks.</string>
+    <string name="lang_follow_default_video">Reset video languages to follow UI language</string>
+    <string name="lang_follow_default_subtitle">Reset subtitle languages to follow UI + video languages</string>
+    <string name="lang_reset_done">Reset to default. Reopen this menu to see the change.</string>
     <!-- Batch dislike -->
     <string name="dislike_batch">None of this batch interests me…</string>
     <string name="dislike_batch_title">What should I hide from this row?</string>

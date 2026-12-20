@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Подписаться на канал</string>
     <string name="wait_data_loading">Подождите пока загружаются данные…</string>
     <string name="auto_frame_rate_pause">Auto Frame Rate (пауза при переключении)</string>
-    <string name="auto_frame_rate_applying">Применяется автофреймрейт %sx%s@%s</string>
+    <string name="auto_frame_rate_applying">Применяется автофреймрейт %1$sx%2$s@%3$s</string>
     <string name="audio_shift">Смещение аудио</string>
     <string name="player_remember_speed">Запоминать скорость</string>
     <string name="mark_channel_as_watched">Отметить как просмотренное</string>
@@ -374,9 +374,9 @@
     <string name="proxy_credentials_invalid">Недопустимое имя пользователя или пароль.</string>
     <string name="proxy_test_aborted">Тест прерван, сначала исправьте настройки прокси.</string>
     <string name="proxy_application_aborted">Пожалуйста, сначала исправьте настройки прокси.</string>
-    <string name="proxy_test_start">Тест#%d: %s…</string>
-    <string name="proxy_test_error">Ошибка#%d: %s</string>
-    <string name="proxy_test_status">Статус#%d: %s %d %s</string>
+    <string name="proxy_test_start">Тест#%1$d: %2$s…</string>
+    <string name="proxy_test_error">Ошибка#%1$d: %2$s</string>
+    <string name="proxy_test_status">Статус#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Адрес файла конфигурации (*.ovpn)</string>
     <string name="enable_openvpn">Использовать OpenVPN</string>
     <string name="openvpn_settings_title">Настройки OpenVPN</string>

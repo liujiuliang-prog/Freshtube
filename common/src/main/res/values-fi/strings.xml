@@ -153,7 +153,7 @@
     <string name="subscribe_to_channel">Tilaa kanava</string>
     <string name="wait_data_loading">Ladataan</string>
     <string name="auto_frame_rate_pause">Kuvataajuuden pysäytys</string>
-    <string name="auto_frame_rate_applying">Säädetään kuvataajuutta %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Säädetään kuvataajuutta %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Äänen siirto</string>
     <string name="player_remember_speed">Muista nopeus</string>
     <string name="mark_channel_as_watched">Merkitse katsotuksi</string>
@@ -439,9 +439,9 @@
     <string name="releases">Julkaisut</string>
     <string name="prefer_avc_over_vp9">Koodekin valinta: mieluummin avc kuin vp9</string>
     <string name="proxy_application_aborted">Korjaa ensin välityspalvelimen asetukset</string>
-    <string name="proxy_test_start">Testi#%d: %s</string>
-    <string name="proxy_test_error">Virhe#%d: %s</string>
-    <string name="proxy_test_status">Tila#%d: %s %d %s</string>
+    <string name="proxy_test_start">Testi#%1$d: %2$s</string>
+    <string name="proxy_test_error">Virhe#%1$d: %2$s</string>
+    <string name="proxy_test_status">Tila#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Määritystiedoston osoite (*.ovpn)</string>
     <string name="add_to_playback_queue">Lisää toistojonoon</string>
     <string name="remove_from_playback_queue">Poista toistojonosta</string>

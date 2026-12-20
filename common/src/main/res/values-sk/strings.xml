@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">Odoberať</string>
     <string name="wait_data_loading">Prosím počkajte, kým sa načítajú dáta…</string>
     <string name="auto_frame_rate_pause">Pozastavenie prepínača automatickej snímkovej frekvencie</string>
-    <string name="auto_frame_rate_applying">Aplikovanie automatickej snímkovej frekvencie %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Aplikovanie automatickej snímkovej frekvencie %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Posunutie zvuku</string>
     <string name="player_remember_speed">Pamätať si rýchlosť videa</string>
     <string name="mark_channel_as_watched">Označiť kanál ako videný</string>
@@ -376,9 +376,9 @@
     <string name="proxy_credentials_invalid">Neplatné meno alebo heslo používateľa.</string>
     <string name="proxy_test_aborted">Test prerušený, prosín opravte nastavenia proxy.</string>
     <string name="proxy_application_aborted">Opravte prosím nastavenia proxy.</string>
-    <string name="proxy_test_start">Test #%d: %s …</string>
-    <string name="proxy_test_error">Chyba #%d: %s</string>
-    <string name="proxy_test_status">Stav #%d: %s %d %s</string>
+    <string name="proxy_test_start">Test #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Chyba #%1$d: %2$s</string>
+    <string name="proxy_test_status">Stav #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Cesta ku konfiguračnému súboru (*.ovpn)</string>
     <string name="enable_openvpn">Použiť OpenVPN</string>
     <string name="openvpn_settings_title">Nastavenia OpenVPN</string>

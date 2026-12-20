@@ -155,7 +155,7 @@
     <string name="subscribe_to_channel">اشتراک در کانال</string>
     <string name="wait_data_loading">لطفا منتظر بمانید تا داده‌ها بارگیری شوند...</string>
     <string name="auto_frame_rate_pause">نرخ فریم خودکار (توقف هنگام تغییر)</string>
-    <string name="auto_frame_rate_applying">اعمال نرخ فریم خودکار%sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">اعمال نرخ فریم خودکار%1$sx%2$s\@%3$s</string>
     <string name="audio_shift">تنظیم صدا</string>
     <string name="player_remember_speed">به خاطر سپردن سرعت</string>
     <string name="mark_channel_as_watched">علامت‌گذاری به عنوان تماشا شده</string>
@@ -342,9 +342,9 @@
     <string name="proxy_credentials_invalid">خطا در نام کاربری یا رمز عبور.</string>
     <string name="proxy_test_aborted">تست لغو شد، لطفا ابتدا تنظیمات پراکسی را اصلاح کنید.</string>
     <string name="proxy_application_aborted">لطفا ابتدا تنظیمات پراکسی را اصلاح کنید.</string>
-    <string name="proxy_test_start">تست#%d:%s...</string>
-    <string name="proxy_test_error">خطا#%d:%s</string>
-    <string name="proxy_test_status">وضعیت#%d: %s %d %s</string>
+    <string name="proxy_test_start">تست#%1$d:%2$s...</string>
+    <string name="proxy_test_error">خطا#%1$d:%2$s</string>
+    <string name="proxy_test_status">وضعیت#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">آدرس فایل پیکربندی (*.ovpn)</string>
     <string name="enable_openvpn">استفاده از OpenVPN</string>
     <string name="openvpn_settings_title">تنظیمات OpenVPN</string>

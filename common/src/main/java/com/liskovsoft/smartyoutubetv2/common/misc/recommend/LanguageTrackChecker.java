@@ -123,30 +123,51 @@ public class LanguageTrackChecker {
     }
 
     /** Cached decision: Boolean.TRUE supported, FALSE not supported, null unknown. */
-    public synchronized Boolean getCached(String videoId) {
+    public Boolean getCached(String videoId) {
+        return getCached(videoId, null);
+    }
+
+    /**
+     * Cached decision scoped to a language set. The subtitle language set is part of
+     * the key so that changing the user's subtitle languages never reuses a stale
+     * decision computed for a different set.
+     */
+    public synchronized Boolean getCached(String videoId, Collection<String> langs) {
         if (Helpers.allNulls(videoId)) {
             return null;
         }
-        CacheEntry entry = mCache.get(videoId);
+        String key = cacheKey(videoId, langs);
+        CacheEntry entry = mCache.get(key);
         if (entry == null) {
             return null;
         }
         if (System.currentTimeMillis() - entry.createdAt > CACHE_TTL_MS) {
-            mCache.remove(videoId);
+            mCache.remove(key);
             return null;
         }
         return entry.supported;
     }
 
-    public synchronized void putCached(String videoId, boolean supported) {
+    public void putCached(String videoId, boolean supported) {
+        putCached(videoId, null, supported);
+    }
+
+    public synchronized void putCached(String videoId, Collection<String> langs, boolean supported) {
         if (Helpers.allNulls(videoId)) {
             return;
         }
-        mCache.put(videoId, new CacheEntry(supported, System.currentTimeMillis()));
+        String key = cacheKey(videoId, langs);
+        mCache.put(key, new CacheEntry(supported, System.currentTimeMillis()));
         while (mCache.size() > CACHE_MAX) {
             String oldest = mCache.keySet().iterator().next();
             mCache.remove(oldest);
         }
+    }
+
+    /** Pure: composite cache key = videoId + subtitle-language fingerprint. */
+    static String cacheKey(String videoId, Collection<String> langs) {
+        String fp = LangResolver.fingerprint(langs);
+        return fp.isEmpty() ? videoId : videoId + "|" + fp;
     }
 
     /**
@@ -157,11 +178,12 @@ public class LanguageTrackChecker {
         if (Helpers.allNulls(videoId) || preferredLangs == null || preferredLangs.isEmpty()) {
             return;
         }
-        if (getCached(videoId) != null) {
-            return; // already known
+        final String key = cacheKey(videoId, preferredLangs);
+        if (getCached(videoId, preferredLangs) != null) {
+            return; // already known for this language set
         }
-        if (mInFlight.putIfAbsent(videoId, Boolean.TRUE) != null) {
-            return; // already fetching
+        if (mInFlight.putIfAbsent(key, Boolean.TRUE) != null) {
+            return; // already fetching for this language set
         }
         try {
             MediaItemService service = YouTubeServiceManager.instance().getMediaItemService();
@@ -169,19 +191,19 @@ public class LanguageTrackChecker {
                     info -> {
                         boolean supported = info != null
                                 && subtitlesSupport(info.getSubtitles(), preferredLangs);
-                        putCached(videoId, supported);
-                        mInFlight.remove(videoId);
+                        putCached(videoId, preferredLangs, supported);
+                        mInFlight.remove(key);
                         if (onResult != null) {
                             onResult.onResult(videoId, supported);
                         }
                     },
                     error -> {
-                        mInFlight.remove(videoId);
+                        mInFlight.remove(key);
                         // On error, leave unknown -> conservative: video stays (no drop).
                     }
             );
         } catch (Exception e) {
-            mInFlight.remove(videoId);
+            mInFlight.remove(key);
         }
     }
 

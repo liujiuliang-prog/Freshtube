@@ -267,7 +267,7 @@
     <string name="mark_channel_as_watched">Markér som set</string>
     <string name="player_remember_speed">Husk hastighed</string>
     <string name="audio_shift">Lydforskydning</string>
-    <string name="auto_frame_rate_applying">Anvender auto-billedfrekvens %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Anvender auto-billedfrekvens %1$sx%2$s\@%3$s</string>
     <string name="auto_frame_rate_pause">Auto-billedfrekvens (pause ved skift)</string>
     <string name="wait_data_loading">Vent venligst, mens data indlæses…</string>
     <string name="subscribe_to_channel">Abonner på kanalen</string>
@@ -393,9 +393,9 @@
     <string name="proxy_credentials_invalid">Ugyldig brugernavn eller adgangskode.</string>
     <string name="proxy_test_aborted">Test afbrudt. Ret venligst proxyindstillinger først.</string>
     <string name="proxy_application_aborted">Ret venligst proxyindstillinger først.</string>
-    <string name="proxy_test_start">Test #%d: %s …</string>
-    <string name="proxy_test_error">Fejl #%d: %s</string>
-    <string name="proxy_test_status">Status #%d: %s %d %s</string>
+    <string name="proxy_test_start">Test #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Fejl #%1$d: %2$s</string>
+    <string name="proxy_test_status">Status #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Konfigurationsfil (*.ovpn)</string>
     <string name="enable_openvpn">Brug OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN-indstillinger</string>

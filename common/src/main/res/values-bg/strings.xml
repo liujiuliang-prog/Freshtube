@@ -153,7 +153,7 @@
     <string name="subscribe_to_channel">Последвай канал</string>
     <string name="wait_data_loading">Моля, изчакайте, докато данните се зареждат…</string>
     <string name="auto_frame_rate_pause">Автоматично паузиране при смяна на честота на кадрите</string>
-    <string name="auto_frame_rate_applying">Прилагане на авто,атична честота на кадрите %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Прилагане на авто,атична честота на кадрите %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Аудио смяна</string>
     <string name="player_remember_speed">Запомни скоростта</string>
     <string name="mark_channel_as_watched">Маркирай, като гледано</string>
@@ -357,9 +357,9 @@
     <string name="proxy_credentials_invalid">Невалидно потребителско име или парола.</string>
     <string name="proxy_test_aborted">Тестът е прекъснат, моля, първо коригирайте настройките на прокси сървъра.</string>
     <string name="proxy_application_aborted">Моля, първо коригирайте настройките на прокси сървъра.</string>
-    <string name="proxy_test_start">Тест#%d: %s ...</string>
-    <string name="proxy_test_error">Грешка#%d: %s</string>
-    <string name="proxy_test_status">Статус#%d: %s %d %s</string>
+    <string name="proxy_test_start">Тест#%1$d: %2$s ...</string>
+    <string name="proxy_test_error">Грешка#%1$d: %2$s</string>
+    <string name="proxy_test_status">Статус#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Адрес на файла за конфигуриране (*.ovpn)</string>
     <string name="enable_openvpn">Използване на OpenVPN</string>
     <string name="openvpn_settings_title">Настройки на OpenVPN</string>

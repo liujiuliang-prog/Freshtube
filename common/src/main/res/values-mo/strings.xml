@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Abonează-te la canal</string>
     <string name="wait_data_loading">Vă rugăm să așteptați până ce se încarcă datele...</string>
     <string name="auto_frame_rate_pause">Rată Auto de Cadre (pauză la comutare)</string>
-    <string name="auto_frame_rate_applying">Aplicați rata auto de cadre %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Aplicați rata auto de cadre %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Schimbare audio</string>
     <string name="player_remember_speed">Amintiți-vă viteza</string>
     <string name="mark_channel_as_watched">Marcați ca vizionat</string>
@@ -378,9 +378,9 @@
     <string name="proxy_credentials_invalid">Nume de utilizator sau parolă incorectă</string>
     <string name="proxy_test_aborted">Test abandonat, vă rugăm să remediați mai întâi setările proxy.</string>
     <string name="proxy_application_aborted">Vă rugăm să corectați mai întâi setările proxy.</string>
-    <string name="proxy_test_start">Test #%d: %s ...</string>
-    <string name="proxy_test_error">Eroare #%d: %s</string>
-    <string name="proxy_test_status">Stare #%d: %s %d %s</string>
+    <string name="proxy_test_start">Test #%1$d: %2$s ...</string>
+    <string name="proxy_test_error">Eroare #%1$d: %2$s</string>
+    <string name="proxy_test_status">Stare #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Adresa fișierului Configurații (*.ovpn)</string>
     <string name="enable_openvpn">Utilizați OpenVPN</string>
     <string name="openvpn_settings_title">Setări OpenVPN</string>

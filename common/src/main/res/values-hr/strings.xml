@@ -158,7 +158,7 @@
     <string name="subscribe_to_channel">Pretplati se na kanal</string>
     <string name="wait_data_loading">Pričekajte dok se podaci učitavaju…</string>
     <string name="auto_frame_rate_pause">Automatska brzina kadrova (pauza pri promjeni)</string>
-    <string name="auto_frame_rate_applying">Primjena automatske brzine kadrova %sx%s@%s</string>
+    <string name="auto_frame_rate_applying">Primjena automatske brzine kadrova %1$sx%2$s@%3$s</string>
     <string name="audio_shift">Pomak zvuka</string>
     <string name="player_remember_speed">Pamćenje brzine</string>
     <string name="mark_channel_as_watched">Označi kao gledano</string>
@@ -345,9 +345,9 @@
     <string name="proxy_credentials_invalid">Nevaljano korisničko ime ili lozinka.</string>
     <string name="proxy_test_aborted">Testiranje prekinuto, prvo ispravite proxy postavke.</string>
     <string name="proxy_application_aborted">Prvo ispravite proxy postavke.</string>
-    <string name="proxy_test_start">Test#%d: %s …</string>
-    <string name="proxy_test_error">Greška#%d: %s</string>
-    <string name="proxy_test_status">Stanje#%d: %s %d %s</string>
+    <string name="proxy_test_start">Test#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Greška#%1$d: %2$s</string>
+    <string name="proxy_test_status">Stanje#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Adresa datoteke podešavanja (*.ovpn)</string>
     <string name="enable_openvpn">Koristi OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN postavke</string>

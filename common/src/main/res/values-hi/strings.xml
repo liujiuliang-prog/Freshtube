@@ -226,7 +226,7 @@
     <string name="proxy_enabled">प्रॉक्सी सक्षम</string>
     <string name="proxy_disabled">प्रॉक्सी अक्षम</string>
     <string name="audio_shift">ऑडियो शिफ्ट</string>
-    <string name="auto_frame_rate_applying">स्वत: फ्रेम दर %sx%s\@%s लागू</string>
+    <string name="auto_frame_rate_applying">स्वत: फ्रेम दर %1$sx%2$s\@%3$s लागू</string>
     <string name="auto_frame_rate_pause">स्वत: फ्रेम दर बदलने पर रोके </string>
     <string name="card_title_lines_num">कार्ड शीर्षक की पंक्ति संख्या</string>
     <string name="cancel_segment_skip">भाग छोड़ना रद्द करे</string>
@@ -344,9 +344,9 @@
     <string name="proxy_credentials_invalid">अमान्य उपयोगकर्ता नाम या पासवर्ड</string>
     <string name="proxy_test_aborted">परीक्षण रद्द किया गया, कृपया पहले प्रॉक्सी सेटिंग ठीक करें</string>
     <string name="proxy_application_aborted">कृपया पहले प्रॉक्सी सेटिंग ठीक करें</string>
-    <string name="proxy_test_start">टेस्ट#%d: %s …</string>
-    <string name="proxy_test_error">त्रुटि#%d: %s</string>
-    <string name="proxy_test_status">स्थिति#%d: %s %d %s</string>
+    <string name="proxy_test_start">टेस्ट#%1$d: %2$s …</string>
+    <string name="proxy_test_error">त्रुटि#%1$d: %2$s</string>
+    <string name="proxy_test_status">स्थिति#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">कॉन्फ़िग फ़ाइल पता (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN का प्रयोग करें</string>
     <string name="openvpn_settings_title">OpenVPN सेटिंग्स</string>

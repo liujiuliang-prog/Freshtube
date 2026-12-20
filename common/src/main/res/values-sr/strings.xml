@@ -377,7 +377,7 @@
     <string name="chat_left">Лево</string>
     <string name="chat_right">Десно</string>
     <string name="cards_style">Стил картица</string>
-    <string name="auto_frame_rate_applying">Примењујем аутоматску брзину кадрова %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Примењујем аутоматску брзину кадрова %1$sx%2$s\@%3$s</string>
     <string name="msg_player_error_renderer">Изабрани видео формат није подржан.\nМожда је до фирмвера. Покушајте са гашењем и паљењем уређаја.</string>
     <string name="msg_player_error_video_renderer">Изабрани ВИДЕО формат није подржан.\nПокушај да изабереш други притиском на HQ дугме у плејеру.\nАко ни то не помогне, покушај са гашењем и паљењем уређаја.</string>
     <string name="msg_player_error_audio_renderer">Изабрани АУДИО формат није подржан.\nПокушај да изабереш други притиском на HQ дугме у плејеру.\nАко ни то не помогне, покушај са гашењем и паљењем уређаја.</string>
@@ -441,9 +441,9 @@
     <string name="proxy_credentials_invalid">Неисправно корисничко име или лозинка.</string>
     <string name="proxy_test_aborted">Тест прекинут. Прво поправите поставке проксија.</string>
     <string name="proxy_application_aborted">Исправите поставке проксија.</string>
-    <string name="proxy_test_start">Тест#%d: %s …</string>
-    <string name="proxy_test_error">Грешка#%d: %s</string>
-    <string name="proxy_test_status">Статус#%d: %s %d %s</string>
+    <string name="proxy_test_start">Тест#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Грешка#%1$d: %2$s</string>
+    <string name="proxy_test_status">Статус#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Адреса за фајл подешавања (*.ovpn)</string>
     <string name="enable_openvpn">Користи ОпенВПН</string>
     <string name="openvpn_settings_title">Поставке за ОпенВПН</string>

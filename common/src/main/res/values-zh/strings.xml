@@ -162,7 +162,7 @@
     <string name="subscribe_to_channel">订阅频道</string>
     <string name="wait_data_loading">数据正在加载，请稍等……</string>
     <string name="auto_frame_rate_pause">自动帧率（切换时暂停）</string>
-    <string name="auto_frame_rate_applying">应用自动帧率 %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">应用自动帧率 %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">音频延迟</string>
     <string name="player_remember_speed">记忆播放速度</string>
     <string name="mark_channel_as_watched">标记为已观看</string>
@@ -368,9 +368,9 @@
     <string name="proxy_credentials_invalid">用户名或密码无效。</string>
     <string name="proxy_test_aborted">测试已中止，请先修复代理设置。</string>
     <string name="proxy_application_aborted">请先更正代理设置。</string>
-    <string name="proxy_test_start">第 #%d 次测试：%s ……</string>
-    <string name="proxy_test_error">第 #%d 次错误：%s</string>
-    <string name="proxy_test_status">第 #%d 次状态：%s %d %s</string>
+    <string name="proxy_test_start">第 #%1$d 次测试：%2$s ……</string>
+    <string name="proxy_test_error">第 #%1$d 次错误：%2$s</string>
+    <string name="proxy_test_status">第 #%1$d 次状态：%2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">配置文件地址（*.ovpn）</string>
     <string name="enable_openvpn">使用OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN设置</string>

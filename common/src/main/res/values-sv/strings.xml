@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">Prenumerera på kanalen</string>
     <string name="wait_data_loading">Vänta medan data läses in …</string>
     <string name="auto_frame_rate_pause">Automatisk bildfrekvens (paus vid växling)</string>
-    <string name="auto_frame_rate_applying">Tillämpar automatisk bildfrekvens %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Tillämpar automatisk bildfrekvens %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Ljudfördröjning</string>
     <string name="player_remember_speed">Kom ihåg hastighet</string>
     <string name="mark_channel_as_watched">Markera som visad</string>
@@ -377,9 +377,9 @@
     <string name="proxy_credentials_invalid">Ogiltigt användarnamn eller lösenord.</string>
     <string name="proxy_test_aborted">Testet avbröts. Korrigera proxyinställningarna först.</string>
     <string name="proxy_application_aborted">Korrigera proxyinställningarna först.</string>
-    <string name="proxy_test_start">Test %d: %s …</string>
-    <string name="proxy_test_error">Fel %d: %s</string>
-    <string name="proxy_test_status">Status %d: %s %d %s</string>
+    <string name="proxy_test_start">Test %1$d: %2$s …</string>
+    <string name="proxy_test_error">Fel %1$d: %2$s</string>
+    <string name="proxy_test_status">Status %1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Konfigurationsfilens adress (*.ovpn)</string>
     <string name="enable_openvpn">Använd OpenVPN</string>
     <string name="openvpn_settings_title">Inställningar för OpenVPN</string>

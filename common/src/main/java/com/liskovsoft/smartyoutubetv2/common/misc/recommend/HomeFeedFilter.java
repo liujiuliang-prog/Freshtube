@@ -15,6 +15,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedVideoData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PreferredLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubtitleLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -59,11 +60,12 @@ import java.util.Set;
  *  9. Sleep content at night only: drop sleep/ASMR/white-noise style videos
  *     outside the night window (default 21:00–07:00). Both run BEFORE the
  *     de-dup / frequency-cap counters so filtered videos don't consume slots.
- * 10. Preferred language: drop videos whose title script clearly differs from the
- *     user's preferred language (audio/subtitle language, else system locale).
- *     The feed API has no language field, so this is a conservative title-script
- *     heuristic: unknown/ambiguous titles are kept; Latin scripts are never filtered.
- *     Also runs before de-dup / frequency caps.
+ * 10. Preferred language (3-layer model): title script is checked against layer 2
+ *     (video language); when the title can't be resolved, subtitle tracks are checked
+ *     against layer 3 (subtitle language). Music is exempt. Defaults dynamically follow
+ *     the UI language (layer 1) and video language respectively. The feed API has no
+ *     language field, so this is conservative: unknown/ambiguous titles are kept and
+ *     Latin scripts are never filtered. Also runs before de-dup / frequency caps.
  *
  * Rows emptied by filtering are removed. Missing content is never back-filled.
  *
@@ -94,7 +96,10 @@ public class HomeFeedFilter {
         final Set<String> subscribedIds = collectSubscribedIds(context);
         final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
         final RecommendTimingData timingData = RecommendTimingData.instance(context);
-        final List<String> preferredLangs = PreferredLanguagesData.instance(context).getAll();
+        // Layer 2 (video language) drives the title/audio quick gate; layer 3
+        // (subtitle language) drives the subtitle-track precise gate.
+        final List<String> videoLangs = PreferredLanguagesData.instance(context).getAll();
+        final List<String> subtitleLangs = SubtitleLanguagesData.instance(context).getAll();
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
@@ -114,7 +119,7 @@ public class HomeFeedFilter {
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
                     blockedTopics, blockedVideos, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts, timingData, preferredLangs));
+                    topicTable, topicCounts, timingData, videoLangs, subtitleLangs));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -214,7 +219,8 @@ public class HomeFeedFilter {
                                       ChannelTopicTable topicTable,
                                       Map<String, Integer> topicCounts,
                                       RecommendTimingData timingData,
-                                      List<String> preferredLangs) {
+                                      List<String> videoLangs,
+                                      List<String> subtitleLangs) {
         if (item == null) {
             return true;
         }
@@ -264,7 +270,7 @@ public class HomeFeedFilter {
         // don't support any preferred language (music exempt). Runs before de-dup/caps
         // so filtered videos don't consume any slot.
         if (timingData != null && timingData.isLangFilterEnabled()
-                && shouldDropByLanguage(item, topicTable, preferredLangs)) {
+                && shouldDropByLanguage(item, topicTable, videoLangs, subtitleLangs)) {
             return true;
         }
 
@@ -303,42 +309,56 @@ public class HomeFeedFilter {
     }
 
     /**
-     * Hybrid language gate (spec v0.2). Returns true when a video should be dropped.
+     * Hybrid language gate (spec v0.3). Returns true when a video should be dropped.
      *
      * <ol>
-     *   <li>Quick offline decision: music is exempt; a title script clearly outside
-     *       the preferred set is dropped; latin/unknown can't be resolved offline.</li>
+     *   <li>Quick offline decision (layer 2 / video language): music is exempt; a
+     *       title script clearly outside the set is dropped; latin/unknown can't be
+     *       resolved offline.</li>
      *   <li>For cached videos (precise stage from a previous load), use the cached
-     *       decision: not-supported -> drop, supported -> keep.</li>
-     *   <li>For unknown videos, trigger a one-shot background prefetch (result applies
-     *       next Home load) and KEEP the video this time (conservative, no render stall).</li>
+     *       decision: not-supported -> drop, supported -> keep. The cache is keyed by
+     *       the layer 3 / subtitle language set.</li>
+     *   <li>For unknown videos, trigger a one-shot background prefetch using the
+     *       subtitle language set (result applies next Home load) and KEEP the video
+     *       this time (conservative, no render stall).</li>
      * </ol>
      */
     private static boolean shouldDropByLanguage(MediaItem item,
                                                 ChannelTopicTable topicTable,
-                                                List<String> preferredLangs) {
-        if (preferredLangs == null || preferredLangs.isEmpty() || item == null) {
+                                                List<String> videoLangs,
+                                                List<String> subtitleLangs) {
+        if (item == null) {
             return false;
+        }
+        boolean videoGateEmpty = videoLangs == null || videoLangs.isEmpty();
+        boolean subtitleGateEmpty = subtitleLangs == null || subtitleLangs.isEmpty();
+        if (videoGateEmpty && subtitleGateEmpty) {
+            return false; // both layers off -> no language filtering
         }
 
         boolean isMusic = isMusicChannel(item, topicTable);
-        int quick = LanguageTrackChecker.quickDecision(item.getTitle(), isMusic, preferredLangs);
+        // Stage 1: title/audio script — layer 2 (video language).
+        int quick = LanguageTrackChecker.quickDecision(item.getTitle(), isMusic, videoLangs);
         if (quick == LanguageTrackChecker.ALLOW) {
             return false;
         }
         if (quick == LanguageTrackChecker.BLOCK) {
             return true;
         }
+        // If only the video layer is configured, don't consult subtitles.
+        if (subtitleGateEmpty) {
+            return false;
+        }
 
-        // UNKNOWN: title script can't decide. Use cached precise result if present.
+        // UNKNOWN title: precise subtitle-track gate — layer 3 (subtitle language).
         String videoId = item.getVideoId();
-        Boolean cached = LanguageTrackChecker.instance().getCached(videoId);
+        Boolean cached = LanguageTrackChecker.instance().getCached(videoId, subtitleLangs);
         if (cached != null) {
-            return !cached; // cached false (not supported) -> drop
+            return !cached; // cached false (subtitle not supported) -> drop
         }
 
         // Kick off a one-shot background prefetch; keep the video this round.
-        LanguageTrackChecker.instance().prefetch(videoId, preferredLangs, null);
+        LanguageTrackChecker.instance().prefetch(videoId, subtitleLangs, null);
         return false;
     }
 

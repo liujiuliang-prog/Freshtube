@@ -168,7 +168,7 @@
     <string name="subscribe_to_channel">チャンネルを登録</string>
     <string name="wait_data_loading">データが読み込まれるまでお待ちください…</string>
     <string name="auto_frame_rate_pause">自動フレームレート (切り替え中に一時停止)</string>
-    <string name="auto_frame_rate_applying">自動フレームレート %sx%s\@%s を適用しています</string>
+    <string name="auto_frame_rate_applying">自動フレームレート %1$sx%2$s\@%3$s を適用しています</string>
     <string name="audio_shift">音声のディレイ</string>
     <string name="player_remember_speed">再生速度を記憶</string>
     <string name="mark_channel_as_watched">視聴済みとしてマークする</string>
@@ -377,9 +377,9 @@
     <string name="proxy_credentials_invalid">ユーザー名またはパスワードが不正です。</string>
     <string name="proxy_test_aborted">テストをキャンセルしました。先にプロキシの設定を修正してください。</string>
     <string name="proxy_application_aborted">先にプロキシの設定を修正してください。</string>
-    <string name="proxy_test_start">テスト #%d: %s …</string>
-    <string name="proxy_test_error">エラー #%d: %s</string>
-    <string name="proxy_test_status">ステータス #%d: %s %d %s</string>
+    <string name="proxy_test_start">テスト #%1$d: %2$s …</string>
+    <string name="proxy_test_error">エラー #%1$d: %2$s</string>
+    <string name="proxy_test_status">ステータス #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">設定ファイルのアドレス (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN を使用する</string>
     <string name="openvpn_settings_title">OpenVPN の設定</string>

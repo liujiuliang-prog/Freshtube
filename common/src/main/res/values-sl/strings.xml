@@ -152,7 +152,7 @@
     <string name="subscribe_to_channel">Naroči se na kanal</string>
     <string name="wait_data_loading">Prosim počakaj, da se naložijo podatki…</string>
     <string name="auto_frame_rate_pause">Pavziraj ob samodejne hitrosti osveževanje</string>
-    <string name="auto_frame_rate_applying">Uveljavi samodejno hitrost osveževanja %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Uveljavi samodejno hitrost osveževanja %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Avdio zamik</string>
     <string name="player_remember_speed">Zapomni si hitrost</string>
     <string name="mark_channel_as_watched">Označi kot ogledan</string>
@@ -391,9 +391,9 @@
     <string name="proxy_port_invalid">Neveljavna vrata proksija, morajo biti &gt; 0.</string>
     <string name="proxy_test_aborted">Preizkus prekinjen, najprej popravite nastavitve proksija.</string>
     <string name="proxy_application_aborted">Najprej popravite nastavitve proksija.</string>
-    <string name="proxy_test_start">Preizkus #%d: %s …</string>
-    <string name="proxy_test_error">Napaka #%d: %s</string>
-    <string name="proxy_test_status">Stanje #%d: %s %d %s</string>
+    <string name="proxy_test_start">Preizkus #%1$d: %2$s …</string>
+    <string name="proxy_test_error">Napaka #%1$d: %2$s</string>
+    <string name="proxy_test_status">Stanje #%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Naslov konfiguracijske datoteke (*.ovpn)</string>
     <string name="enable_openvpn">Uporabi OpenVPN</string>
     <string name="openvpn_settings_title">Nastavitve OpenVPN</string>

@@ -154,7 +154,7 @@
     <string name="subscribe_to_channel">Feliratkozás a csatornára</string>
     <string name="wait_data_loading">Várjon, amíg az adatok betöltődnek..</string>
     <string name="auto_frame_rate_pause">Automatikus képkockasebesség (szünet kapcsoláskor)</string>
-    <string name="auto_frame_rate_applying">Automatikus képkockasebesség alkalmazása %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Automatikus képkockasebesség alkalmazása %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Hangeltolás</string>
     <string name="player_remember_speed">Lejátszási sebesség</string>
     <string name="mark_channel_as_watched">Megjelölés nézettként</string>
@@ -346,9 +346,9 @@
     <string name="proxy_credentials_invalid">Érvénytelen felhasználónév vagy jelszó</string>
     <string name="proxy_test_aborted">A teszt megszakadt, először javítsa ki a proxy beállításait.</string>
     <string name="proxy_application_aborted">Kérjük, először javítsa ki a proxy beállításait.</string>
-    <string name="proxy_test_start">Teszt#%d: %s …</string>
-    <string name="proxy_test_error">Hiba#%d: %s …</string>
-    <string name="proxy_test_status">Státusz#%d: %s %d %s</string>
+    <string name="proxy_test_start">Teszt#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Hiba#%1$d: %2$s …</string>
+    <string name="proxy_test_status">Státusz#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Konfigurációs fájl címe (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN használata</string>
     <string name="openvpn_settings_title">OpenVPN beállítások</string>

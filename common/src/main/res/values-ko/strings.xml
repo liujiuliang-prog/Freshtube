@@ -162,7 +162,7 @@
     <string name="subscribe_to_channel">채널 구독</string>
     <string name="wait_data_loading">데이터 로드 중...</string>
     <string name="auto_frame_rate_pause">자동 프레임속도 (전환 시 일시정지)</string>
-    <string name="auto_frame_rate_applying">자동 프레임속도 %sx%s\@%s를 적용하는 중</string>
+    <string name="auto_frame_rate_applying">자동 프레임속도 %1$sx%2$s\@%3$s를 적용하는 중</string>
     <string name="audio_shift">오디오 싱크</string>
     <string name="player_remember_speed">재생속도 기억하기</string>
     <string name="mark_channel_as_watched">시청한 동영상으로 표시</string>
@@ -367,9 +367,9 @@
     <string name="proxy_credentials_invalid">잘못된 사용자 이름 또는 비밀번호입니다.</string>
     <string name="proxy_test_aborted">테스트가 중단되었으므로, 먼저 프록시 설정을 수정하세요.</string>
     <string name="proxy_application_aborted">먼저 프록시 설정을 수정하세요.</string>
-    <string name="proxy_test_start">테스트#%d: %s...</string>
-    <string name="proxy_test_error">오류#%d: %s</string>
-    <string name="proxy_test_status">상태#%d: %s %d %s</string>
+    <string name="proxy_test_start">테스트#%1$d: %2$s...</string>
+    <string name="proxy_test_error">오류#%1$d: %2$s</string>
+    <string name="proxy_test_status">상태#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">구성 파일 주소 (*.ovpn)</string>
     <string name="enable_openvpn">OpenVPN 사용</string>
     <string name="openvpn_settings_title">OpenVPN 설정</string>

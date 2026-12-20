@@ -4,7 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
-import com.liskovsoft.sharedutils.locale.LocaleUtility;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.LangResolver;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
@@ -13,24 +13,25 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * The set of languages the user can understand. Used by the Home recommendation
- * language pre-filter: a non-music video is kept only when its audio OR one of its
- * subtitle tracks (including auto-translated tracks) supports one of these languages.
+ * Layer 2 — "video language": the languages the user can understand in speech.
+ * Drives the Home recommendation title/audio pre-filter.
  *
- * <p>Languages are lowercase ISO 639-1 codes (e.g. "zh", "en", "ja"). Persisted via
- * {@link AppPrefs} (global, not profile-scoped). When never configured, it is seeded
- * with the current system language so the filter does nothing surprising on a fresh
- * install (system-language videos are understood by definition).</p>
+ * <p>Default follows the UI language dynamically (layer 1): while the user has
+ * never configured this set, {@link #getAll()} returns the current UI language code
+ * on every call, so changing the UI language immediately updates it. Once the user
+ * adds/removes a language, the set is fixed to their explicit choice and no longer
+ * follows the UI language (or a Korean system locale).</p>
+ *
+ * <p>Languages are lowercase ISO 639-1 codes. Persisted via {@link AppPrefs}
+ * (global, not profile-scoped).</p>
  */
 public class PreferredLanguagesData implements ProfileChangeListener {
     private static final String PREFERRED_LANGUAGES_DATA = "preferred_languages_data";
-    // Distinguishes "never configured" (seed system language) from "user cleared it on purpose"
-    // (keep empty, i.e. language filter off). Without this, clearing all languages would be
-    // undone on next launch and a Korean system locale would silently re-enable Korean filtering.
     private static final String PREFERRED_LANGUAGES_CONFIGURED = "preferred_languages_configured";
     @SuppressLint("StaticFieldLeak")
     private static PreferredLanguagesData sInstance;
     private final AppPrefs mPrefs;
+    private final Context mContext;
     private final TreeSet<String> mLangs = new TreeSet<>();
     private final Runnable mPersistStateInt = this::persistStateInt;
     private final List<PreferredLanguagesListener> mListeners = new ArrayList<>();
@@ -40,14 +41,10 @@ public class PreferredLanguagesData implements ProfileChangeListener {
     }
 
     private PreferredLanguagesData(Context context) {
+        mContext = context;
         mPrefs = AppPrefs.instance(context);
         mPrefs.addListener(this);
         restoreState();
-        boolean configured = mPrefs.getBoolean(PREFERRED_LANGUAGES_CONFIGURED, false);
-        if (!configured && mLangs.isEmpty()) {
-            // Never configured: seed the system language once as a sensible default.
-            seedWithSystemLanguage(context);
-        }
     }
 
     public static PreferredLanguagesData instance(Context context) {
@@ -57,16 +54,8 @@ public class PreferredLanguagesData implements ProfileChangeListener {
         return sInstance;
     }
 
-    private void seedWithSystemLanguage(Context context) {
-        try {
-            String sys = RecommendTimingData.normalizeLang(LocaleUtility.getCurrentLanguage(context));
-            if (sys != null) {
-                mLangs.add(sys);
-                persistState();
-            }
-        } catch (Exception e) {
-            // LocaleUtility may be unavailable in some contexts. Keep the set empty (filter off).
-        }
+    private boolean isConfigured() {
+        return mPrefs.getBoolean(PREFERRED_LANGUAGES_CONFIGURED, false);
     }
 
     public void add(String lang) {
@@ -96,21 +85,42 @@ public class PreferredLanguagesData implements ProfileChangeListener {
         mPrefs.putBoolean(PREFERRED_LANGUAGES_CONFIGURED, true);
     }
 
+    /** Effective set: explicit choice when configured, else dynamic UI-language default. */
+    private List<String> effective() {
+        if (isConfigured()) {
+            return new ArrayList<>(mLangs);
+        }
+        return new ArrayList<>(LangResolver.videoDefault(LangResolver.uiLanguageCode(mContext)));
+    }
+
     public boolean contains(String lang) {
         String code = RecommendTimingData.normalizeLang(lang);
-        return code != null && mLangs.contains(code);
+        return code != null && effective().contains(code);
     }
 
     public List<String> getAll() {
-        return new ArrayList<>(mLangs);
+        return effective();
     }
 
     public boolean isEmpty() {
-        return mLangs.isEmpty();
+        return effective().isEmpty();
     }
 
     public int getCount() {
-        return mLangs.size();
+        return effective().size();
+    }
+
+    /** True when the user has explicitly configured this layer (vs. following default). */
+    public boolean isUserConfigured() {
+        return isConfigured();
+    }
+
+    /** Reset to "follow UI language" default (clears the configured flag + stored set). */
+    public void resetToDefault() {
+        mLangs.clear();
+        mPrefs.putBoolean(PREFERRED_LANGUAGES_CONFIGURED, false);
+        persistState();
+        notifyListeners();
     }
 
     private synchronized void restoreState() {

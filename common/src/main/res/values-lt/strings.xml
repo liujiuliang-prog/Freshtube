@@ -156,7 +156,7 @@
     <string name="subscribe_to_channel">Prenumeruoti kanalą</string>
     <string name="wait_data_loading">Duomenys įkeliami, palaukite…</string>
     <string name="auto_frame_rate_pause">Automatinis kadrų dažnis (perjungiant pristabdyti)</string>
-    <string name="auto_frame_rate_applying">Pritaikomas automatinis kadrų dažnis %sx%s@%s</string>
+    <string name="auto_frame_rate_applying">Pritaikomas automatinis kadrų dažnis %1$sx%2$s@%3$s</string>
     <string name="audio_shift">Garso poslinkis</string>
     <string name="player_remember_speed">Įsiminti greitį</string>
     <string name="mark_channel_as_watched">Pažymėti kaip peržiūrėtą</string>
@@ -341,9 +341,9 @@
     <string name="proxy_credentials_invalid">Negaliojantis naudotojo vardas arba slaptažodis.</string>
     <string name="proxy_test_aborted">Bandymas nutrauktas, pirmiau sutvarkykite tarpinio serverio nustatymus.</string>
     <string name="proxy_application_aborted">Pirmiau sutvarkykite tarpinio serverio nustatymus.</string>
-    <string name="proxy_test_start">Bandymas#%d: %s …</string>
-    <string name="proxy_test_error">Klaida#%d: %s</string>
-    <string name="proxy_test_status">Būsena#%d: %s %d %s</string>
+    <string name="proxy_test_start">Bandymas#%1$d: %2$s …</string>
+    <string name="proxy_test_error">Klaida#%1$d: %2$s</string>
+    <string name="proxy_test_status">Būsena#%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Konfigūracijos failo adresas (*.ovpn)</string>
     <string name="enable_openvpn">Naudoti OpenVPN</string>
     <string name="openvpn_settings_title">OpenVPN nustatymai</string>

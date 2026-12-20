@@ -169,7 +169,7 @@
     <string name="subscribe_to_channel">Падпісацца на канал</string>
     <string name="wait_data_loading">Пачакайце, загружаюцца даныя…</string>
     <string name="auto_frame_rate_pause">Аўтаматычная частата кадраў (прыпыняць пры пераключэнні)</string>
-    <string name="auto_frame_rate_applying">Прымяненне аўтаматычнай частаты кадраў %sx%s\@%s</string>
+    <string name="auto_frame_rate_applying">Прымяненне аўтаматычнай частаты кадраў %1$sx%2$s\@%3$s</string>
     <string name="audio_shift">Затрымка аўдыя</string>
     <string name="player_remember_speed">Запамінаць хуткасць</string>
     <string name="mark_channel_as_watched">Пазначыць як прагледжаны</string>
@@ -378,9 +378,9 @@
     <string name="proxy_credentials_invalid">Няправільнае імя карыстальніка або пароль.</string>
     <string name="proxy_test_aborted">Тэст спынены, спачатку выпраўце налады проксі.</string>
     <string name="proxy_application_aborted">Спачатку выпраўце налады проксі.</string>
-    <string name="proxy_test_start">Тэст №%d: %s …</string>
-    <string name="proxy_test_error">Памылка №%d: %s</string>
-    <string name="proxy_test_status">Статус №%d: %s %d %s</string>
+    <string name="proxy_test_start">Тэст №%1$d: %2$s …</string>
+    <string name="proxy_test_error">Памылка №%1$d: %2$s</string>
+    <string name="proxy_test_status">Статус №%1$d: %2$s %3$d %4$s</string>
     <string name="openvpn_config_address_hint">Адрас файла канфігурацыі (*.ovpn)</string>
     <string name="enable_openvpn">Выкарыстоўваць OpenVPN</string>
     <string name="openvpn_settings_title">Налады OpenVPN</string>

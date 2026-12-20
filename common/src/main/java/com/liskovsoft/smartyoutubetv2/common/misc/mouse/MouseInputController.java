@@ -27,16 +27,20 @@ import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.
  * - RIGHT short  -> BACK
  * - RIGHT long   -> HOME
  * - MIDDLE       -> MENU
- * - WHEEL up/down -> one DPAD_UP / DPAD_DOWN (one notch = one row)
+ * - WHEEL up/down -> scroll the content list by exactly one row (PC-web semantics)
  *
- * Design notes (v34.12 rewrite):
+ * Design notes (v34.13 rewrite):
  * - NO hover focus-follow. Following the cursor fired requestFocus on every
  *   move, which made Leanback scroll + zoom the card under the pointer and
- *   caused constant jitter / oversensitivity on the Home screen. Focus now
- *   moves only by wheel (like a remote) or is set at the instant of a click.
+ *   caused constant jitter / oversensitivity on the Home screen.
+ * - Wheel now SCROLLS CONTENT instead of dispatching DPAD_UP/DOWN. Dispatching
+ *   DPAD moved the focus highlight and dragged the whole list along with it,
+ *   which is exactly the "cursor jumps / over-sensitive / jitter" the user saw.
+ *   We now find the vertically-scrollable container under the focus and call
+ *   scrollBy(0, +/-oneRow) — the pointer and focus stay put, only content moves,
+ *   matching how a mouse wheel scrolls a web page on a PC.
  * - Wheel is handled on a channel of its own: any event carrying a non-zero
  *   AXIS_VSCROLL is treated as a wheel event, independent of the source bits.
- *   This is what actually fixes "wheel does nothing" on TV boxes.
  * - Wheel is NOT handed to native volume on the Home screen. That hand-off was
  *   previously keyed on isPlaying(), a global singleton that is true whenever
  *   background playback is active — so on Home the wheel was swallowed. We now
@@ -212,8 +216,85 @@ public class MouseInputController {
         }
         mLastWheelTimeMs = now;
 
-        // One notch -> one DPAD_UP/DOWN -> one row on Leanback.
-        return dispatchAction(MouseInputMapper.resolveWheel(delta));
+        // PC-web semantics: scroll the content by one row, leave focus/pointer put.
+        // NO dispatchKey(DPAD_*) here — that moves the focus highlight and drags the
+        // list with it, which is the jitter/oversensitivity the user reported.
+        return scrollContentByOneRow(rawDelta);
+    }
+
+    /**
+     * Scroll the vertically-scrollable container under the current focus by one
+     * row, without touching focus. Falls back to DPAD only when no such container
+     * exists (e.g. a plain non-RecyclerView screen), so the wheel still does
+     * something useful there.
+     */
+    private boolean scrollContentByOneRow(float rawDelta) {
+        View container = findVerticalScrollContainer();
+        int rowHeightPx = measureRowHeight(container);
+        int pixels = MouseInputMapper.scrollPixelsPerNotch(rawDelta, rowHeightPx);
+
+        Log.d(TAG, "wheel raw=" + rawDelta + " container=" +
+                (container == null ? "null" : container.getClass().getSimpleName()) +
+                " rowHeight=" + rowHeightPx + " pixels=" + pixels);
+
+        if (container != null && pixels != 0) {
+            container.scrollBy(0, pixels);
+            return true;
+        }
+
+        // No scrollable content (settings/other screens): keep a sane fallback.
+        Log.d(TAG, "wheel: no scrollable container, fallback to DPAD");
+        return dispatchAction(MouseInputMapper.resolveWheel(rawDelta));
+    }
+
+    /** Find the nearest vertically-scrollable ancestor of the focused view, or a
+     *  vertical RecyclerView anywhere in the window as a fallback. */
+    private View findVerticalScrollContainer() {
+        View start = mActivity.getCurrentFocus();
+
+        // Walk up from focus first — this is the list the user is actually looking at.
+        View view = start;
+        while (view != null) {
+            if (view.canScrollVertically(1) || view.canScrollVertically(-1)) {
+                return view;
+            }
+            Object parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+
+        // Fallback: scan the decor view for the first vertically-scrollable view.
+        View root = mActivity.getWindow() != null ? mActivity.getWindow().getDecorView() : null;
+        return findFirstVerticalScrollable(root);
+    }
+
+    private View findFirstVerticalScrollable(View view) {
+        if (view == null) {
+            return null;
+        }
+        if (view.canScrollVertically(1) || view.canScrollVertically(-1)) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findFirstVerticalScrollable(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Height of one row = height of the first child of the scroll container. */
+    private int measureRowHeight(View container) {
+        if (container instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) container;
+            if (group.getChildCount() > 0) {
+                return group.getChildAt(0).getHeight();
+            }
+        }
+        return -1;
     }
 
     private boolean isPlaybackScreen() {

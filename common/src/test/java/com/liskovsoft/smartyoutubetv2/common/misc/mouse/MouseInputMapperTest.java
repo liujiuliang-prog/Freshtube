@@ -91,6 +91,23 @@ public class MouseInputMapperTest {
     }
 
     @Test
+    public void wheelScrollsContentOneRowPerNotch() {
+        // v34.13: PC-web semantics — one notch scrolls exactly one row's worth
+        // of pixels, in the scroll direction, regardless of raw delta magnitude.
+        assertEquals(200, MouseInputMapper.scrollPixelsPerNotch(1.0f, 200));   // down
+        assertEquals(-200, MouseInputMapper.scrollPixelsPerNotch(-1.0f, 200));  // up
+        assertEquals(200, MouseInputMapper.scrollPixelsPerNotch(120.0f, 200));  // clamp big delta
+        assertEquals(200, MouseInputMapper.scrollPixelsPerNotch(0.5f, 200));    // small positive
+    }
+
+    @Test
+    public void wheelScrollDeadZoneAndInvalidRow() {
+        assertEquals(0, MouseInputMapper.scrollPixelsPerNotch(0.05f, 200));    // noise -> no scroll
+        assertEquals(0, MouseInputMapper.scrollPixelsPerNotch(1.0f, 0));       // no row height
+        assertEquals(0, MouseInputMapper.scrollPixelsPerNotch(1.0f, -5));      // invalid row height
+    }
+
+    @Test
     public void fullRemoteReplacementMapping() {
         // The mouse is a complete remote substitute (except power on/off).
         assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false)); // OK

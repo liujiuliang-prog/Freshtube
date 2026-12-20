@@ -14,11 +14,14 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
  * - RIGHT short  -> BACK
  * - RIGHT long   -> HOME
  * - MIDDLE short -> MENU
- * - WHEEL up     -> PAGE_UP   (one notch = one row)
- * - WHEEL down   -> PAGE_DOWN (one notch = one row)
+ * - WHEEL up/down -> scroll the content list by exactly one row. Unlike DPAD
+ *                   navigation, this leaves the pointer/focus highlight in place
+ *                   (PC-web semantics), so the wheel no longer "moves the cursor".
  *
  * Note: hover focus-follow was removed in v34.12 (it jittered the Home screen).
- * Focus now moves only by wheel, or is set at the instant of a click.
+ * In v34.13 the wheel no longer dispatches DPAD_UP/DOWN (which moved the focus
+ * highlight and dragged content along with it -> jitter). It now scrolls the
+ * content container directly, one row per notch, with the cursor staying put.
  */
 public final class MouseInputMapper {
     /** Long-press threshold in milliseconds (Android TV convention). */
@@ -96,6 +99,24 @@ public final class MouseInputMapper {
             return -1;
         }
         return 0;
+    }
+
+    /**
+     * Freshtube v34.13: PC-web wheel semantics.
+     * One physical notch scrolls the content by exactly one row, in pixels.
+     * A larger raw delta (high-res / fast scroll) is still clamped to one row,
+     * so the cursor/focus never jumps multiple rows at once.
+     *
+     * @param rawDelta    raw AXIS_VSCROLL value
+     * @param rowHeightPx height of one row in the scrollable content, in pixels
+     * @return signed scroll distance in pixels (negative = scroll up, positive = down)
+     */
+    public static int scrollPixelsPerNotch(float rawDelta, int rowHeightPx) {
+        int dir = normalizeWheel(rawDelta);
+        if (dir == 0 || rowHeightPx <= 0) {
+            return 0;
+        }
+        return dir * rowHeightPx;
     }
 
     /** True if this button needs short-press vs long-press disambiguation. */

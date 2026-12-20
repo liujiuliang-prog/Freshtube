@@ -38,7 +38,10 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedVideoData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubtypePreferenceData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SubtypeLabels;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SubtypeRule;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
@@ -443,6 +446,108 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                                     }
                                     return true; // SimpleEditDialog.OnChange
                                 })));
+    }
+
+    /**
+     * Freshtube: fine-grained "big category × sub-type" preference. Fixes the
+     * over-block / over-recommend problem (e.g. football highlights vs league vs
+     * World Cup; golf tutorial vs match vs course). Step 1 confirms the scope
+     * keyword (auto-detected, editable); step 2 offers two multi-select groups
+     * of preset sub-types: BOOST (soft-promote, never hide) and BLOCK (hide).
+     */
+    private void appendSubtypePrefsButton() {
+        if (mVideo == null || mVideo.mediaItem == null) {
+            return;
+        }
+        if (!mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
+            return;
+        }
+        String title = mVideo.getTitle();
+        if (Helpers.allNulls(title)) {
+            return;
+        }
+
+        // Detect a suggested scope keyword from the title (e.g. 足球 / 高尔夫).
+        String suggested = suggestScope(title);
+        final String scopeDefault = suggested;
+
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.subtype_prefs),
+                        option -> SimpleEditDialog.showWithDesc(
+                                getContext(),
+                                getContext().getString(R.string.subtype_prefs),
+                                getContext().getString(R.string.subtype_prefs_desc),
+                                getContext().getString(R.string.subtype_prefs_scope_hint),
+                                scopeDefault,
+                                newValue -> {
+                                    String scope = newValue != null ? newValue.trim() : "";
+                                    if (scope.isEmpty()) {
+                                        return true;
+                                    }
+                                    showSubtypePrefsDialog(scope);
+                                    return true;
+                                })));
+    }
+
+    /** Infer a scope keyword from the title using the preset vocabulary. */
+    private String suggestScope(String title) {
+        List<String> scopes = SubtypeLabels.detectScopes(title);
+        if (scopes == null || scopes.isEmpty()) {
+            return "";
+        }
+        SubtypeLabels.Label label = SubtypeLabels.findScope(scopes.get(0));
+        return SubtypeLabels.keywordFor(label, title);
+    }
+
+    /** Two multi-select groups of preset sub-types for a given scope. */
+    private void showSubtypePrefsDialog(final String scope) {
+        final SubtypePreferenceData data = SubtypePreferenceData.instance(getContext());
+
+        List<OptionItem> boostOptions = new ArrayList<>();
+        List<OptionItem> blockOptions = new ArrayList<>();
+        for (final SubtypeLabels.Label label : SubtypeLabels.SUBTYPES) {
+            String subKeyword = label.id; // stable English id as persisted keyword
+            String display = subtypeLabelName(label);
+            boostOptions.add(UiOptionItem.from(
+                    display,
+                    getContext().getString(R.string.subtype_prefs_boost_item, scope, display),
+                    option -> {
+                        if (option.isSelected()) {
+                            data.add(scope, subKeyword, SubtypeRule.MODE_BOOST);
+                        } else {
+                            data.remove(scope, subKeyword, SubtypeRule.MODE_BOOST);
+                        }
+                    },
+                    data.contains(scope, subKeyword, SubtypeRule.MODE_BOOST)));
+
+            blockOptions.add(UiOptionItem.from(
+                    display,
+                    getContext().getString(R.string.subtype_prefs_block_item, scope, display),
+                    option -> {
+                        if (option.isSelected()) {
+                            data.add(scope, subKeyword, SubtypeRule.MODE_BLOCK);
+                        } else {
+                            data.remove(scope, subKeyword, SubtypeRule.MODE_BLOCK);
+                        }
+                    },
+                    data.contains(scope, subKeyword, SubtypeRule.MODE_BLOCK)));
+        }
+
+        mDialogPresenter.appendCheckedCategory(
+                getContext().getString(R.string.subtype_prefs_boost, scope), boostOptions);
+        mDialogPresenter.appendCheckedCategory(
+                getContext().getString(R.string.subtype_prefs_block, scope), blockOptions);
+
+        mDialogPresenter.showDialog(
+                getContext().getString(R.string.subtype_prefs_title, scope),
+                () -> BrowsePresenter.instance(getContext()).refresh());
+    }
+
+    /** Localized display name for a preset sub-type label; falls back to English. */
+    private String subtypeLabelName(SubtypeLabels.Label label) {
+        int resId = getContext().getResources().getIdentifier(
+                "subtype_" + label.id, "string", getContext().getPackageName());
+        return resId != 0 ? getContext().getString(resId) : label.defaultName;
     }
 
     /**
@@ -1301,6 +1406,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(() -> {
             appendNotInterestedButton();
             appendBlockTopicButton();
+            appendSubtypePrefsButton();
             appendDislikeGroupButton();
             appendDislikeBatchButton();
         }, true));

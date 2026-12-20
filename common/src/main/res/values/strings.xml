@@ -658,6 +658,24 @@
     <string name="block_topic_desc">Category: %1$s. Hides all Home videos whose title or channel contains this word (Subscriptions and Search unaffected). Shorter word = broader block. Edit below.</string>
     <string name="block_topic_done">Blocked keyword added: %1$s</string>
     <string name="block_topic_hint">Enter the keyword to block</string>
+    <!-- Freshtube: fine-grained big-category x sub-type preferences -->
+    <string name="subtype_prefs">Fine-tune this kind of content…</string>
+    <string name="subtype_prefs_desc">Set how videos of one category are recommended. A rule matches only when BOTH the category word and the sub-type word appear in the title/channel — so you can keep league football but hide only highlights.</string>
+    <string name="subtype_prefs_scope_hint">Category word (e.g. football, golf)</string>
+    <string name="subtype_prefs_title">Fine-tune: %1$s</string>
+    <string name="subtype_prefs_boost">Prefer these sub-types of %1$s</string>
+    <string name="subtype_prefs_block">Hide these sub-types of %1$s</string>
+    <string name="subtype_prefs_boost_item">Boost %1$s + %2$s videos (never hidden)</string>
+    <string name="subtype_prefs_block_item">Hide %1$s + %2$s videos</string>
+    <string name="subtype_tutorial">Tutorial</string>
+    <string name="subtype_match">Match</string>
+    <string name="subtype_highlights">Highlights</string>
+    <string name="subtype_league">League</string>
+    <string name="subtype_worldcup">World Cup</string>
+    <string name="subtype_course">Course</string>
+    <string name="subtype_training">Training</string>
+    <string name="subtype_commentary">Commentary</string>
+    <string name="subtype_fullmatch">Full match</string>
     <string name="dislike_group">Don\'t like this category: %1$s</string>
     <string name="group_disliked">Category hidden from Home. Restore it in Settings → blocked categories.</string>
     <string name="blocked_groups">Blocked categories</string>

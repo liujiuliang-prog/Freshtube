@@ -303,13 +303,17 @@ public class FeedRankingEngine {
         double f = freshnessFactor(v, now, cfg);
         double i = intentFactor(v, now, cfg);
         double d = dedupeFactor(v, now, cfg);
-        v.score = w * f * i * d;
+        double b = v.boostFactor > 0 ? v.boostFactor : 1.0; // subtype BOOST soft factor
+        v.score = w * f * i * d * b;
 
         if (!v.isEvergreen && ageDays(v, now) > cfg.thresholdDays) {
             v.reason("freshness:expired-" + (cfg.hideExpired ? "hidden" : "demoted"));
         }
         if (i > 1.0) {
             v.reason("intent:boost");
+        }
+        if (b > 1.0) {
+            v.reason("subtype:boost");
         }
         if (d < 1.0) {
             v.reason("dedupe:0.5x");

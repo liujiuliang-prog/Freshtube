@@ -45,6 +45,11 @@ public class RankedVideo {
     public double score;
     public List<String> reasons = new ArrayList<>();
 
+    // ---- Transient ranking input (not persisted) ----
+    // Set by HomeFeedFilter when a BOOST subtype preference matches. Default 1.0
+    // means no change. Kept as a plain factor so the scoring pipeline stays pure.
+    public double boostFactor = 1.0;
+
     /** A tag with intent metadata. */
     public static class Tag {
         public static final String KIND_PERMANENT = "permanent";

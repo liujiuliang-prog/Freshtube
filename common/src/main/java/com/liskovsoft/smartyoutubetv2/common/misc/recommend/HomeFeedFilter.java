@@ -17,6 +17,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.PreferredLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubtitleLanguagesData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendTimingData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SubtypePreferenceData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SubscribedChannelCache;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
@@ -43,6 +44,8 @@ import java.util.Set;
  *  1b. Drop videos explicitly hidden by "not interested in this batch" (BlockedVideoData)
  *  2. Drop videos from blocked channels
  *  3. Drop videos matching blocked topic keywords
+ *  3c. Drop videos matching a fine-grained BLOCK rule (big category × sub-type),
+ *      e.g. football + highlights — without dropping league / World Cup videos
  *  4. Drop videos from subscribed channels (regular + grouped subscriptions)
  *  5. Global video-id de-duplication across all rows
  *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed
@@ -74,7 +77,8 @@ import java.util.Set;
  * state ({@link RecommendStateData}). This adds de-dup/anti-flood, evergreen vs
  * time-sensitive freshness tiers, and one-shot search-intent weighting — all
  * computed locally with zero server cost. Hard-filtered entries are removed first
- * so they don't consume ranking slots.
+ * so they don't consume ranking slots. Videos matching a BOOST subtype rule get a
+ * mild soft ranking lift (never hidden).
  */
 public class HomeFeedFilter {
     private static final int MAX_CHANNEL_PER_HOME = 2;
@@ -100,6 +104,8 @@ public class HomeFeedFilter {
         // (subtitle language) drives the subtitle-track precise gate.
         final List<String> videoLangs = PreferredLanguagesData.instance(context).getAll();
         final List<String> subtitleLangs = SubtitleLanguagesData.instance(context).getAll();
+        // Fine-grained "big category × sub-type" preferences (BLOCK hides, BOOST soft-promotes).
+        final SubtypePreferenceData subtypePrefs = SubtypePreferenceData.instance(context);
 
         final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
@@ -119,13 +125,13 @@ public class HomeFeedFilter {
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
                     blockedTopics, blockedVideos, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts, timingData, videoLangs, subtitleLangs));
+                    topicTable, topicCounts, timingData, videoLangs, subtitleLangs, subtypePrefs));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
 
         // FreshQueue: rank each surviving row with the local scoring engine.
-        rankRows(context, mediaGroups, topicTable);
+        rankRows(context, mediaGroups, topicTable, subtypePrefs);
     }
 
     /**
@@ -133,7 +139,8 @@ public class HomeFeedFilter {
      * the Android-free RankedVideo, hydrate persisted engagement state, run the
      * pipeline, then write the items back in ranked order.
      */
-    private static void rankRows(Context context, List<MediaGroup> mediaGroups, ChannelTopicTable topicTable) {
+    private static void rankRows(Context context, List<MediaGroup> mediaGroups, ChannelTopicTable topicTable,
+                                 SubtypePreferenceData subtypePrefs) {
         if (mediaGroups == null || mediaGroups.isEmpty()) {
             return;
         }
@@ -158,6 +165,11 @@ public class HomeFeedFilter {
                     continue;
                 }
                 stateData.applyState(v);
+                // Soft BOOST: a matching "big category × sub-type" rule gives the
+                // video a mild ranking lift (never hides it).
+                if (subtypePrefs != null && subtypePrefs.isBoosted(v.title, v.author)) {
+                    v.boostFactor = 1.0 + cfg.boost;
+                }
                 byId.put(v.id, item);
                 videos.add(v);
             }
@@ -220,7 +232,8 @@ public class HomeFeedFilter {
                                       Map<String, Integer> topicCounts,
                                       RecommendTimingData timingData,
                                       List<String> videoLangs,
-                                      List<String> subtitleLangs) {
+                                      List<String> subtitleLangs,
+                                      SubtypePreferenceData subtypePrefs) {
         if (item == null) {
             return true;
         }
@@ -247,6 +260,13 @@ public class HomeFeedFilter {
 
         // Rule 3: blocked topic keyword (match title and author)
         if (blockedTopics.contains(title) || blockedTopics.contains(author)) {
+            return true;
+        }
+
+        // Rule 3c: fine-grained BLOCK rule — a "big category × sub-type" combo
+        // (e.g. football + highlights) hides only the matching slice, so league /
+        // World Cup videos of the same category are kept.
+        if (subtypePrefs != null && subtypePrefs.isBlocked(title, author)) {
             return true;
         }
 

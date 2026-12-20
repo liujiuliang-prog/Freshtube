@@ -1,3 +1,16 @@
+# Freshtube（本仓库的独立应用）
+
+> 本仓库在 SmartTube 基础上二次开发，产出独立应用 **Freshtube**（包名 `com.freshqueue.tv`，可与官方 SmartTube 并存）。
+> **下方 SmartTube 官方的 stable/beta / F-Droid 下载链接属于上游原版，不是 Freshtube。**
+
+## 下载 Freshtube
+
+- **最新版本（v34.11-fq）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/SmartTube-JL/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/SmartTube-JL/releases/download/v34.11-fq/Freshtube_ststable_34.11-fq_universal.apk)
+- Freshtube 的改动清单见仓库根目录 `Freshtube_修改清单.md`，应用内也可在 **设置 → 关于 → Freshtube 修改清单** 查看。
+- 自动发布：打 `v*-fq` tag 推送后由 GitHub Actions 自动构建上传（详见 `.github/workflows/freshtube-release.yml`），或本地运行 `tools/freshtube-release.sh`。
+
+---
+
 [<img src="images/badge_fdroid.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/app.smarttube.fdroid/)
 [<img src="images/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/yuliskov/SmartTube/releases)
 

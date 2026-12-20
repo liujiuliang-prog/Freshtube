@@ -767,6 +767,9 @@
     <string name="blocked_groups_current">Toca una categoría para restaurarla</string>
     <string name="blocked_groups_manage">Gestionar categorías bloqueadas</string>
     <string name="block_topic">Bloquear este tipo de vídeo</string>
+    <string name="block_topic_preview">Bloquear este tipo: %1$s</string>
+    <string name="block_topic_desc">Categoría: %1$s. Oculta todos los vídeos del Inicio cuyo título o canal contenga esta palabra (Suscripciones y Búsqueda no se ven afectadas). Una palabra más corta bloquea más. Edítala abajo.</string>
+    <string name="block_topic_done">Palabra clave bloqueada: %1$s</string>
     <string name="block_topic_hint">Edita la palabra clave: los vídeos con esta palabra en el título se ocultarán del Inicio</string>
     <string name="dislike_batch">Ninguno de este lote me interesa…</string>
     <string name="dislike_batch_channels">Estos canales</string>

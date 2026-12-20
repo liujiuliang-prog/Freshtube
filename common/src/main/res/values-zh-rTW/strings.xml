@@ -765,6 +765,9 @@
     <string name="blocked_groups_current">點選分類以還原</string>
     <string name="blocked_groups_manage">管理已封鎖的分類</string>
     <string name="block_topic">封鎖這類影片</string>
+    <string name="block_topic_preview">封鎖這類影片：%1$s</string>
+    <string name="block_topic_desc">類別：%1$s。將隱藏首頁中所有標題或頻道名含此詞的影片（不影響訂閱和搜尋）。詞越短封鎖越廣，可在下方修改。</string>
+    <string name="block_topic_done">已封鎖關鍵字：%1$s</string>
     <string name="block_topic_hint">編輯關鍵字：標題中含此詞的影片將從首頁隱藏</string>
     <string name="dislike_batch">這批我都不感興趣…</string>
     <string name="dislike_batch_channels">這些頻道</string>

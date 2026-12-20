@@ -408,16 +408,37 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             return;
         }
 
+        // Make "this kind" explicit: show the concrete keyword preview on the button
+        // and the category + matching boundary in the confirm dialog. This avoids the
+        // ambiguity of "is it music / a music genre / a country's music?".
+        String keywordPreview = com.liskovsoft.smartyoutubetv2.common.misc.recommend.TopicLabelUtil.preview(title);
+        String categoryName = mVideo.getGroupTitle();
+        if (TextUtils.isEmpty(categoryName)) {
+            categoryName = mVideo.category;
+        }
+        if (TextUtils.isEmpty(categoryName)) {
+            categoryName = getContext().getString(R.string.block_topic);
+        }
+        final String finalCategoryName = categoryName;
+
+        String buttonLabel = TextUtils.isEmpty(keywordPreview)
+                ? getContext().getString(R.string.block_topic)
+                : getContext().getString(R.string.block_topic_preview, keywordPreview);
+        String desc = getContext().getString(R.string.block_topic_desc, finalCategoryName);
+
         mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(getContext().getString(R.string.block_topic), optionItem ->
-                        SimpleEditDialog.show(
+                UiOptionItem.from(buttonLabel, optionItem ->
+                        SimpleEditDialog.showWithDesc(
                                 getContext(),
                                 getContext().getString(R.string.block_topic),
+                                desc,
                                 getContext().getString(R.string.block_topic_hint),
                                 title,
                                 newValue -> {
                                     if (!TextUtils.isEmpty(newValue) && !TextUtils.isEmpty(newValue.trim())) {
-                                        BlockedTopicData.instance(getContext()).addTopic(newValue.trim());
+                                        String applied = newValue.trim();
+                                        BlockedTopicData.instance(getContext()).addTopic(applied);
+                                        MessageHelpers.showMessage(getContext(), R.string.block_topic_done, applied);
                                         removeSuggestedItemFromFeed();
                                     }
                                     return true; // SimpleEditDialog.OnChange

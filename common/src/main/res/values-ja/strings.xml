@@ -765,6 +765,9 @@
     <string name="blocked_groups_current">カテゴリをタップして復元</string>
     <string name="blocked_groups_manage">ブロック中のカテゴリを管理</string>
     <string name="block_topic">この種の動画をブロック</string>
+    <string name="block_topic_preview">この種の動画をブロック：%1$s</string>
+    <string name="block_topic_desc">カテゴリ：%1$s。タイトルまたはチャンネル名にこの語を含むホーム動画をすべて非表示にします（登録チャンネルと検索には影響しません）。短い語ほど範囲が広がります。下で編集できます。</string>
+    <string name="block_topic_done">ブロックしたキーワード：%1$s</string>
     <string name="block_topic_hint">キーワードを編集：タイトルにこの単語を含む動画はホームから非表示になります</string>
     <string name="dislike_batch">このバッチはすべて興味なし…</string>
     <string name="dislike_batch_channels">これらのチャンネル</string>

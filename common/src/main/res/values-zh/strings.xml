@@ -766,6 +766,9 @@
     <string name="blocked_groups_current">点击栏目可恢复</string>
     <string name="blocked_groups_manage">管理已屏蔽的栏目</string>
     <string name="block_topic">屏蔽这类视频</string>
+    <string name="block_topic_preview">屏蔽这类视频：%1$s</string>
+    <string name="block_topic_desc">类别：%1$s。将隐藏首页中所有标题或频道名含此词的视频（不影响订阅和搜索）。词越短屏蔽越广，可在下方修改。</string>
+    <string name="block_topic_done">已屏蔽关键词：%1$s</string>
     <string name="block_topic_hint">编辑关键词：标题中含此词的视频将从首页隐藏</string>
     <string name="dislike_batch">这批我都不感兴趣…</string>
     <string name="dislike_batch_channels">这些频道</string>

@@ -2,10 +2,12 @@ package com.liskovsoft.smartyoutubetv2.common.utils;
 
 import android.content.Context;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -28,6 +30,15 @@ public class SimpleEditDialog {
         show(context, dialogTitle, dialogHint, defaultValue, onChange, onDismiss, false);
     }
 
+    /**
+     * Variant with a always-visible description line above the edit field.
+     * The hint is only shown while the field is empty, so a description is needed
+     * when the user must see boundary/scope info even though a default value is prefilled.
+     */
+    public static void showWithDesc(Context context, String dialogTitle, String dialogDesc, String dialogHint, String defaultValue, OnChange onChange) {
+        show(context, dialogTitle, dialogDesc, dialogHint, defaultValue, onChange, null, false);
+    }
+
     public static void showPassword(Context context, String dialogTitle, String defaultValue, OnChange onChange) {
         showPassword(context, dialogTitle, defaultValue, onChange, null);
     }
@@ -37,9 +48,19 @@ public class SimpleEditDialog {
     }
 
     private static void show(Context context, String dialogTitle, String dialogHint, String defaultValue, OnChange onChange, Runnable onDismiss, boolean isPassword) {
+        show(context, dialogTitle, null, dialogHint, defaultValue, onChange, onDismiss, isPassword);
+    }
+
+    private static void show(Context context, String dialogTitle, String dialogDesc, String dialogHint, String defaultValue, OnChange onChange, Runnable onDismiss, boolean isPassword) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AppDialog);
         LayoutInflater inflater = LayoutInflater.from(context);
         View contentView = inflater.inflate(R.layout.simple_edit_dialog, null);
+
+        TextView descView = contentView.findViewById(R.id.simple_edit_desc);
+        if (!TextUtils.isEmpty(dialogDesc)) {
+            descView.setText(dialogDesc);
+            descView.setVisibility(View.VISIBLE);
+        }
 
         EditText editField = contentView.findViewById(R.id.simple_edit_value);
         if (isPassword) {

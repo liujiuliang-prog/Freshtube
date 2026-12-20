@@ -654,7 +654,10 @@
     <string name="filter_words_current">Tap a word to remove it</string>
     <string name="filter_words_empty">No filtered words yet</string>
     <string name="block_topic">Block this kind of video</string>
-    <string name="block_topic_hint">Edit the keyword: videos with this word in the title will be hidden from Home</string>
+    <string name="block_topic_preview">Block this kind: %1$s</string>
+    <string name="block_topic_desc">Category: %1$s. Hides all Home videos whose title or channel contains this word (Subscriptions and Search unaffected). Shorter word = broader block. Edit below.</string>
+    <string name="block_topic_done">Blocked keyword added: %1$s</string>
+    <string name="block_topic_hint">Enter the keyword to block</string>
     <string name="dislike_group">Don\'t like this category: %1$s</string>
     <string name="group_disliked">Category hidden from Home. Restore it in Settings → blocked categories.</string>
     <string name="blocked_groups">Blocked categories</string>

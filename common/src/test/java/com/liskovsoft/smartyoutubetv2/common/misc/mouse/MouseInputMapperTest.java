@@ -63,4 +63,28 @@ public class MouseInputMapperTest {
     public void nullButtonIsNone() {
         assertEquals(Action.NONE, MouseInputMapper.resolveClick(null, false));
     }
+
+    @Test
+    public void normalizeWheelUpDownAndDeadZone() {
+        assertEquals(-1, MouseInputMapper.normalizeWheel(-1.0f));
+        assertEquals(1, MouseInputMapper.normalizeWheel(0.5f));
+        assertEquals(0, MouseInputMapper.normalizeWheel(0.05f)); // high-res noise
+        assertEquals(0, MouseInputMapper.normalizeWheel(0.0f));
+    }
+
+    @Test
+    public void normalizedWheelResolvesToPageActions() {
+        assertEquals(Action.PAGE_UP, MouseInputMapper.resolveWheel(MouseInputMapper.normalizeWheel(-1.0f)));
+        assertEquals(Action.PAGE_DOWN, MouseInputMapper.resolveWheel(MouseInputMapper.normalizeWheel(1.0f)));
+    }
+
+    @Test
+    public void fullRemoteReplacementMapping() {
+        // The mouse is a complete remote substitute (except power on/off).
+        assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false)); // OK
+        assertEquals(Action.MENU, MouseInputMapper.resolveClick(Button.LEFT, true));
+        assertEquals(Action.BACK, MouseInputMapper.resolveClick(Button.RIGHT, false));
+        assertEquals(Action.HOME, MouseInputMapper.resolveClick(Button.RIGHT, true));
+        assertEquals(Action.MENU, MouseInputMapper.resolveClick(Button.MIDDLE, false));
+    }
 }

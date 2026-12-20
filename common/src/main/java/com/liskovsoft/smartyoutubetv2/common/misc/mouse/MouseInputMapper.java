@@ -6,6 +6,8 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
  * Maps a physical mouse action to a semantic TV action. Kept free of Android
  * references so the mapping can be unit-tested with plain javac + JUnit.
  *
+ * Goal: a mouse can fully replace the remote (except power on/off).
+ *
  * Mapping confirmed with the user:
  * - LEFT  short  -> CONFIRM (OK / DPAD_CENTER)
  * - LEFT  long   -> MENU
@@ -14,6 +16,7 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
  * - MIDDLE short -> MENU
  * - WHEEL up     -> PAGE_UP
  * - WHEEL down   -> PAGE_DOWN
+ * - HOVER move   -> focus follows the cursor (controller-side, see MouseInputController)
  */
 public final class MouseInputMapper {
     /** Long-press threshold in milliseconds (Android TV convention). */
@@ -57,6 +60,10 @@ public final class MouseInputMapper {
     /**
      * Resolve the action for a wheel scroll.
      *
+     * Note: Android reports wheel-down as a POSITIVE VScroll value and wheel-up
+     * as NEGATIVE (see MotionEvent.AXIS_VSCROLL convention). Some TV boxes invert
+     * this, so the controller normalizes via {@link #normalizeWheel(float)} first.
+     *
      * @param scrollDelta positive value = scroll down, negative = scroll up
      * @return PAGE_UP / PAGE_DOWN
      */
@@ -68,6 +75,25 @@ public final class MouseInputMapper {
             return Action.PAGE_UP;
         }
         return Action.NONE;
+    }
+
+    /**
+     * Normalize a wheel delta to a stable +/-1 signal, dead-zone included.
+     * Some high-resolution mice emit fractional values; a small threshold
+     * prevents a single physical notch from firing multiple times.
+     *
+     * @param delta raw AXIS_VSCROLL (or AXIS_X for inverted devices)
+     * @return -1 (up), +1 (down), or 0 (ignore)
+     */
+    public static int normalizeWheel(float delta) {
+        final float deadZone = 0.15f;
+        if (delta > deadZone) {
+            return 1;
+        }
+        if (delta < -deadZone) {
+            return -1;
+        }
+        return 0;
     }
 
     /** True if this button needs short-press vs long-press disambiguation. */

@@ -2,11 +2,14 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
 
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
@@ -16,25 +19,46 @@ import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.
 import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.Button;
 
 /**
- * Freshtube mouse input controller. Collects real mouse {@link MotionEvent}s and
- * turns them into the existing TV key chain. See {@link MouseInputMapper} for the
- * mapping table (kept pure-JVM and unit-tested).
+ * Freshtube mouse input controller. Turns a real mouse into a full remote
+ * replacement (except power on/off):
  *
- * Safety rules:
- * - Only reacts to SOURCE_MOUSE devices, never to remote controls or touch screens.
- * - While playback is active, wheel is left untouched (existing volume control wins).
- * - Left short press is passed through so Leanback's native click still confirms.
+ * - hover move   -> focus follows the cursor (Leanback is focus-driven)
+ * - LEFT  short  -> DPAD_CENTER (OK), works on menus that ignore touch clicks
+ * - LEFT  long   -> MENU
+ * - RIGHT short  -> BACK
+ * - RIGHT long   -> HOME
+ * - MIDDLE       -> MENU
+ * - WHEEL        -> DPAD_UP / DPAD_DOWN (during playback: volume, native logic wins)
+ *
+ * Design notes:
+ * - Android TV boxes report mouse clicks through TWO event streams that may
+ *   both fire for one physical click: BUTTON_PRESS/RELEASE in generic motion,
+ *   and ACTION_DOWN/UP in touch. A dedupe window treats them as one click.
+ * - Wheel is listened on ACTION_SCROLL and ACTION_MOVE (AXIS_VSCROLL), because
+ *   many boxes never emit ACTION_SCROLL. Source check is relaxed to the pointer
+ *   class so non-SOURCE_MOUSE wheels still work.
+ * - Hover-focus is suppressed briefly after a wheel/DPAD action so scrolling
+ *   does not get yanked back by a stationary cursor.
  */
 public class MouseInputController {
     private static final String TAG = "MouseInputController";
-    private static final long WHEEL_THROTTLE_MS = 120L;
+    private static final long WHEEL_THROTTLE_MS = 90L;
+    private static final long HOVER_THROTTLE_MS = 40L;
+    private static final long FOCUS_SUPPRESS_MS = 400L;
+    private static final long CLICK_DEDUPE_MS = 200L;
 
     private final Activity mActivity;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Rect mTmpRect = new Rect();
+
     private Runnable mLongPressRunnable;
-    private Button mPendingButton;
+    private Button mActiveButton;
+    private boolean mPointerDownConsumed;
     private boolean mLongPressFired;
+    private long mLastDownTimeMs;
     private long mLastWheelTimeMs;
+    private long mLastHoverTimeMs;
+    private long mLastFocusMoveTimeMs;
 
     public MouseInputController(Activity activity) {
         mActivity = activity;
@@ -58,19 +82,36 @@ public class MouseInputController {
 
         switch (action) {
             case MotionEvent.ACTION_SCROLL:
-                return handleWheel(event);
+                return handleWheel(event, event.getAxisValue(MotionEvent.AXIS_VSCROLL));
+            case MotionEvent.ACTION_MOVE:
+                // Some boxes report the wheel as a MOVE with AXIS_VSCROLL instead of SCROLL.
+                float vscroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+                if (MouseInputMapper.normalizeWheel(vscroll) != 0) {
+                    return handleWheel(event, vscroll);
+                }
+                // Others deliver plain pointer motion (no button) as MOVE, not HOVER_MOVE.
+                if (event.getButtonState() == 0) {
+                    handleHover(event.getRawX(), event.getRawY());
+                }
+                return false;
+            case MotionEvent.ACTION_HOVER_MOVE:
+                handleHover(event.getRawX(), event.getRawY());
+                return false; // never consume hover: tooltips / native still need it
             case MotionEvent.ACTION_BUTTON_PRESS:
-                return handleButtonPress(event);
+                handleDown(buttonFromGeneric(event));
+                return true;
             case MotionEvent.ACTION_BUTTON_RELEASE:
-                return handleButtonRelease(event);
+                handleUp(buttonFromGeneric(event));
+                return true;
             default:
                 return false;
         }
     }
 
     /**
-     * Feed from {@code Activity.dispatchTouchEvent}. Only used to swallow the
-     * click that would otherwise follow a left-button long press (menu).
+     * Feed from {@code Activity.dispatchTouchEvent}. Mouse clicks also arrive here
+     * on most devices; we consume them and drive the same state machine so the
+     * native touch click (which Leanback menus ignore) never double-fires.
      * @return true if the event was consumed.
      */
     public boolean onTouchEvent(MotionEvent event) {
@@ -79,76 +120,63 @@ public class MouseInputController {
         }
 
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (mLongPressFired) {
-                mLongPressFired = false;
-                return true; // prevent the pending confirm click
-            }
-        }
-        return false;
-    }
-
-    private boolean handleWheel(MotionEvent event) {
-        // Preserve existing wheel->volume behaviour during playback.
-        if (PlaybackPresenter.instance(mActivity).isPlaying()) {
-            return false;
-        }
-
-        long now = System.currentTimeMillis();
-        if (now - mLastWheelTimeMs < WHEEL_THROTTLE_MS) {
-            return true; // throttle high-res wheels
-        }
-        mLastWheelTimeMs = now;
-
-        Action action = MouseInputMapper.resolveWheel(event.getAxisValue(MotionEvent.AXIS_VSCROLL));
-        return dispatchAction(action);
-    }
-
-    private boolean handleButtonPress(MotionEvent event) {
-        int button = event.getActionButton();
-
-        if (button == MotionEvent.BUTTON_PRIMARY) {
-            startLongPress(Button.LEFT);
-            return false; // let touch handle the short press (native confirm)
-        } else if (button == MotionEvent.BUTTON_SECONDARY) {
-            startLongPress(Button.RIGHT);
-            return true;
-        } else if (button == MotionEvent.BUTTON_TERTIARY) {
-            dispatchAction(MouseInputMapper.resolveClick(Button.MIDDLE, false));
-            return true;
-        }
-        return false;
-    }
-
-    private boolean handleButtonRelease(MotionEvent event) {
-        int button = event.getActionButton();
-
-        if (button == MotionEvent.BUTTON_PRIMARY) {
-            // Keep mLongPressFired so touch UP can swallow the click; cancel timer only.
-            cancelLongPress();
-            return false;
-        } else if (button == MotionEvent.BUTTON_SECONDARY) {
-            if (mLongPressRunnable != null && !mLongPressFired) {
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                handleDown(buttonFromTouch(event));
+                return true;
+            case MotionEvent.ACTION_UP:
+                handleUp(mActiveButton != null ? mActiveButton : Button.LEFT);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                return true; // consume drag so it doesn't turn into a native click
+            case MotionEvent.ACTION_CANCEL:
                 cancelLongPress();
-                dispatchAction(MouseInputMapper.resolveClick(Button.RIGHT, false)); // BACK
-            } else {
-                mLongPressFired = false;
-            }
-            return true;
-        } else if (button == MotionEvent.BUTTON_TERTIARY) {
-            return true;
+                mPointerDownConsumed = false;
+                return true;
+            default:
+                return false;
         }
-        return false;
+    }
+
+    // ------------------------------------------------------------------ clicks
+
+    private void handleDown(Button button) {
+        if (button == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        // Dedupe: BUTTON_PRESS and ACTION_DOWN for the same physical click.
+        if (mPointerDownConsumed && mActiveButton == button && now - mLastDownTimeMs < CLICK_DEDUPE_MS) {
+            return;
+        }
+        mPointerDownConsumed = true;
+        mActiveButton = button;
+        mLastDownTimeMs = now;
+        mLongPressFired = false;
+        if (MouseInputMapper.isLongPressCapable(button)) {
+            startLongPress(button);
+        }
+    }
+
+    private void handleUp(Button button) {
+        if (button == null || !mPointerDownConsumed || mActiveButton != button) {
+            return;
+        }
+        cancelLongPress();
+        mPointerDownConsumed = false;
+        if (mLongPressFired) {
+            mLongPressFired = false; // long press already dispatched its action
+            return;
+        }
+        dispatchAction(MouseInputMapper.resolveClick(button, false));
     }
 
     private void startLongPress(Button button) {
         cancelLongPress();
-        mPendingButton = button;
-        mLongPressFired = false;
         mLongPressRunnable = () -> {
             mLongPressRunnable = null;
             mLongPressFired = true;
-            dispatchAction(MouseInputMapper.resolveClick(mPendingButton, true));
+            dispatchAction(MouseInputMapper.resolveClick(button, true));
         };
         mHandler.postDelayed(mLongPressRunnable, MouseInputMapper.LONG_PRESS_TIMEOUT_MS);
     }
@@ -160,6 +188,76 @@ public class MouseInputController {
         }
     }
 
+    // ------------------------------------------------------------------ wheel
+
+    private boolean handleWheel(MotionEvent event, float rawDelta) {
+        // Inverted-axis devices: some boxes swap the VScroll sign. The user can
+        // still move focus with hover+click; default convention kept here.
+        int delta = MouseInputMapper.normalizeWheel(rawDelta);
+        if (delta == 0) {
+            return true;
+        }
+
+        // Preserve existing wheel->volume behaviour during playback.
+        if (PlaybackPresenter.instance(mActivity).isPlaying()) {
+            return false;
+        }
+
+        long now = System.currentTimeMillis();
+        if (now - mLastWheelTimeMs < WHEEL_THROTTLE_MS) {
+            return true;
+        }
+        mLastWheelTimeMs = now;
+
+        Action action = MouseInputMapper.resolveWheel(delta);
+        return dispatchAction(action);
+    }
+
+    // ------------------------------------------------------------------ hover
+
+    private void handleHover(float rawX, float rawY) {
+        long now = System.currentTimeMillis();
+        if (now - mLastFocusMoveTimeMs < FOCUS_SUPPRESS_MS) {
+            return; // a wheel/DPAD action just moved focus; don't yank it back
+        }
+        if (now - mLastHoverTimeMs < HOVER_THROTTLE_MS) {
+            return;
+        }
+        mLastHoverTimeMs = now;
+
+        View root = mActivity.getWindow() != null ? mActivity.getWindow().getDecorView() : null;
+        if (root == null) {
+            return;
+        }
+        View target = findFocusableViewAt(root, rawX, rawY);
+        if (target != null && !target.hasFocus()) {
+            target.requestFocus(View.FOCUS_FORWARD);
+        }
+    }
+
+    /** Recursively find the deepest focusable view whose bounds contain (x, y). */
+    private View findFocusableViewAt(View view, float x, float y) {
+        if (view.getVisibility() != View.VISIBLE) {
+            return null;
+        }
+        view.getGlobalVisibleRect(mTmpRect);
+        boolean inside = mTmpRect.contains((int) x, (int) y);
+
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                View found = findFocusableViewAt(child, x, y);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return inside && view.isFocusable() && view.isEnabled() ? view : null;
+    }
+
+    // ------------------------------------------------------------------ dispatch
+
     /** Turn a semantic action into the existing key/event chain. */
     private boolean dispatchAction(Action action) {
         switch (action) {
@@ -168,16 +266,20 @@ public class MouseInputController {
             case MENU:
                 return dispatchKey(KeyEvent.KEYCODE_MENU);
             case PAGE_UP:
+                mLastFocusMoveTimeMs = System.currentTimeMillis();
                 return dispatchKey(KeyEvent.KEYCODE_DPAD_UP);
             case PAGE_DOWN:
+                mLastFocusMoveTimeMs = System.currentTimeMillis();
                 return dispatchKey(KeyEvent.KEYCODE_DPAD_DOWN);
+            case CONFIRM:
+                mLastFocusMoveTimeMs = System.currentTimeMillis();
+                return dispatchKey(KeyEvent.KEYCODE_DPAD_CENTER);
             case HOME:
                 goHome();
                 return true;
-            case CONFIRM:
             case NONE:
             default:
-                return false; // native handling
+                return false;
         }
     }
 
@@ -203,13 +305,40 @@ public class MouseInputController {
         }
     }
 
+    // ------------------------------------------------------------------ helpers
+
+    private static Button buttonFromGeneric(MotionEvent event) {
+        int button = event.getActionButton();
+        if (button == MotionEvent.BUTTON_SECONDARY) {
+            return Button.RIGHT;
+        }
+        if (button == MotionEvent.BUTTON_TERTIARY) {
+            return Button.MIDDLE;
+        }
+        if (button == MotionEvent.BUTTON_PRIMARY) {
+            return Button.LEFT;
+        }
+        return null;
+    }
+
+    private static Button buttonFromTouch(MotionEvent event) {
+        int state = event.getButtonState();
+        if ((state & MotionEvent.BUTTON_SECONDARY) != 0) {
+            return Button.RIGHT;
+        }
+        if ((state & MotionEvent.BUTTON_TERTIARY) != 0) {
+            return Button.MIDDLE;
+        }
+        return Button.LEFT;
+    }
+
     /** API 17 compatible: no MotionEvent.isFromSource (API 26+). */
     private static boolean isMouse(MotionEvent event) {
         int source = event.getSource();
         if ((source & InputDevice.SOURCE_MOUSE) != 0) {
             return true;
         }
-        // Some TV boxes report a pointer device without the MOUSE bit.
+        // Relaxed: many TV boxes report a pointer device without the MOUSE bit.
         // Treat it as mouse only when it is definitely not a touch screen.
         return (source & InputDevice.SOURCE_CLASS_POINTER) != 0 &&
                 (source & InputDevice.SOURCE_TOUCHSCREEN) == 0;

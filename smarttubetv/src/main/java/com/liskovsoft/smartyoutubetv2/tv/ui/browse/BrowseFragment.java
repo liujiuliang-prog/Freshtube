@@ -29,7 +29,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.SplashPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -513,17 +512,9 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             return;
         }
 
-        SplashPresenter splashPresenter = SplashPresenter.instance(getContext());
-
-        if (splashPresenter == null) {
-            return;
-        }
-
-        int appLogoRes = Helpers.getThemeAttr(getContext(), R.attr.appLogo);
-
-        Drawable bridgeIcon = Utils.getDrawable(getContext(), splashPresenter.getBridgePackageName(), "app_icon");
-
-        // Top right corner logo
-        setBadgeDrawable(bridgeIcon != null ? bridgeIcon : appLogoRes > 0 ? ContextCompat.getDrawable(getContext(), appLogoRes) : null);
+        // Freshtube: hide the top-right corner logo (bridge icon / app logo).
+        // Kept as a no-op override of the interface method; account orb on the
+        // left side (with account switching) is intentionally untouched.
+        setBadgeDrawable(null);
     }
 }

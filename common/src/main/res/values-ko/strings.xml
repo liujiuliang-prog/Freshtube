@@ -100,7 +100,7 @@
     <string name="player_full_date">설명에 정확한 날짜 표시</string>
     <string name="open_channel">채널 열기</string>
     <string name="open_playlist">재생 목록 열기</string>
-    <string name="not_interested">관심 없음</string>
+    <string name="not_interested">이 동영상에 관심 없음</string>
     <string name="not_recommend_channel">채널 추천 안 함</string>
     <string name="you_wont_see_this_video">추천 목록에서 영상이 삭제되었습니다</string>
     <string name="you_wont_see_this_channel">이 채널은 추천에서 표시되지 않습니다</string>
@@ -761,19 +761,19 @@
     <plurals name="seconds">
         <item quantity="other">%s 초</item>
     </plurals>
-    <string name="blocked_groups">차단된 카테고리</string>
+    <string name="blocked_groups">숨겨진 분류</string>
     <string name="blocked_groups_current">분류를 탭하여 복원</string>
-    <string name="blocked_groups_manage">차단된 분류 관리</string>
-    <string name="block_topic">이 종류의 동영상 차단</string>
-    <string name="block_topic_preview">이 종류의 동영상 차단: %1$s</string>
-    <string name="block_topic_desc">분류: %1$s. 제목이나 채널 이름에 이 단어가 포함된 홈 동영상을 모두 숨깁니다 (구독과 검색에는 영향 없음). 단어가 짧을수록 차단 범위가 넓어집니다. 아래에서 수정할 수 있습니다.</string>
-    <string name="block_topic_done">차단된 키워드: %1$s</string>
-    <string name="subtype_prefs">이 종류 세부 설정…</string>
+    <string name="blocked_groups_manage">숨겨진 분류 관리</string>
+    <string name="block_topic">이 종류의 동영상 추천 안 함</string>
+    <string name="block_topic_preview">이 종류의 동영상 추천 안 함: %1$s</string>
+    <string name="block_topic_desc">분류: %1$s. 제목이나 채널 이름에 이 단어가 포함된 홈 동영상을 모두 숨깁니다 (구독과 검색에는 영향 없음). 단어가 짧을수록 범위가 넓어집니다. 아래에서 수정할 수 있습니다.</string>
+    <string name="block_topic_done">추천 안 함 키워드 추가: %1$s</string>
+    <string name="subtype_prefs">추천하지 않을 키워드…</string>
     <string name="subtype_prefs_desc">특정 카테고리 동영상의 추천 방식을 설정합니다. 규칙은 제목/채널에 대분류어와 하위유형어가 모두 포함될 때만 적용됩니다(예: 축구 리그는 유지하고 하이라이트만 숨기기).</string>
     <string name="subtype_prefs_scope_hint">대분류어(예: 축구, 골프)</string>
-    <string name="subtype_prefs_title">세부 설정: %1$s</string>
+    <string name="subtype_prefs_title">추천하지 않을 키워드: %1$s</string>
     <string name="subtype_prefs_boost">%1$s의 하위유형 우선 추천</string>
-    <string name="subtype_prefs_block">%1$s의 하위유형 숨기기</string>
+    <string name="subtype_prefs_block">%1$s의 하위유형 추천 안 함</string>
     <string name="subtype_prefs_boost_item">%1$s + %2$s 동영상 우선(다른 것은 숨기지 않음)</string>
     <string name="subtype_prefs_block_item">%1$s + %2$s 동영상 숨기기</string>
 
@@ -781,7 +781,7 @@
     <string name="feedback_natural">Freshtube에 선호를 알려주세요…</string>
     <string name="feedback_natural_desc">한 문장을 입력하면 기기에서 분석합니다. 카테고리 단어는 중국어 또는 영어로 입력하세요. 예: 别推高尔夫集锦，多看足球教学.</string>
     <string name="feedback_natural_hint">예: 别推高尔夫集锦，多看足球教学</string>
-    <string name="feedback_natural_no_match">선호를 인식하지 못했습니다. 카테고리와 하위 유형을 모두 지정하세요. 예: 屏蔽足球集锦.</string>
+    <string name="feedback_natural_no_match">선호를 인식하지 못했습니다. 카테고리와 하위 유형을 모두 지정하세요. 예: 축구 하이라이트 추천 안 함.</string>
     <string name="feedback_natural_no_rule">적용할 규칙이 없습니다. 시도해 보세요: 别推高尔夫集锦，多看足球教学.</string>
     <string name="feedback_natural_block">숨기기</string>
     <string name="feedback_natural_boost">우선</string>
@@ -833,7 +833,7 @@
     <string name="filter_words_empty">필터 단어가 없습니다</string>
     <string name="filter_words_hint">홈에서 필터할 단어 입력</string>
     <string name="filter_words_manage">필터 단어 관리</string>
-    <string name="group_disliked">분류가 홈에서 숨겨졌습니다. 설정 → 차단된 분류에서 복원하세요</string>
+    <string name="group_disliked">분류가 홈에서 숨겨졌습니다. 설정 → 숨겨진 분류에서 복원하세요</string>
     <string name="lang_follow_default_subtitle">자막 언어를 재설정하여 UI + 동영상 언어를 따르도록 합니다</string>
     <string name="lang_follow_default_video">동영상 언어를 재설정하여 UI 언어를 따르도록 합니다</string>
     <string name="lang_reset_done">기본값으로 재설정했습니다. 메뉴를 다시 열면 변경 사항이 표시됩니다</string>

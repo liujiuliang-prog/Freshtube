@@ -106,7 +106,7 @@
     <string name="player_full_date">Precise date in description</string>
     <string name="open_channel">Open channel</string>
     <string name="open_playlist">Open playlist</string>
-    <string name="not_interested">Not interested</string>
+    <string name="not_interested">Not interested in this video</string>
     <string name="not_recommend_channel">Don\'t recommend channel</string>
     <string name="you_wont_see_this_video">Video has been removed from recommended</string>
     <string name="you_wont_see_this_channel">You won\'t see this channel in recommendations</string>
@@ -653,16 +653,16 @@
     <string name="filter_words_hint">Enter a word to filter from Home</string>
     <string name="filter_words_current">Tap a word to remove it</string>
     <string name="filter_words_empty">No filtered words yet</string>
-    <string name="block_topic">Block this kind of video</string>
-    <string name="block_topic_preview">Block this kind: %1$s</string>
-    <string name="block_topic_desc">Category: %1$s. Hides all Home videos whose title or channel contains this word (Subscriptions and Search unaffected). Shorter word = broader block. Edit below.</string>
-    <string name="block_topic_done">Blocked keyword added: %1$s</string>
-    <string name="block_topic_hint">Enter the keyword to block</string>
+    <string name="block_topic">Don\'t recommend this kind of video</string>
+    <string name="block_topic_preview">Don\'t recommend this kind: %1$s</string>
+    <string name="block_topic_desc">Category: %1$s. Hides all Home videos whose title or channel contains this word (Subscriptions and Search unaffected). Shorter word = broader scope. Edit below.</string>
+    <string name="block_topic_done">Keyword added to not-recommend: %1$s</string>
+    <string name="block_topic_hint">Enter the keyword to exclude from Home recommendations</string>
     <!-- Freshtube: fine-grained big-category x sub-type preferences -->
-    <string name="subtype_prefs">Fine-tune this kind of content…</string>
+    <string name="subtype_prefs">Keywords to not recommend…</string>
     <string name="subtype_prefs_desc">Set how videos of one category are recommended. A rule matches only when BOTH the category word and the sub-type word appear in the title/channel — so you can keep league football but hide only highlights.</string>
     <string name="subtype_prefs_scope_hint">Category word (e.g. football, golf)</string>
-    <string name="subtype_prefs_title">Fine-tune: %1$s</string>
+    <string name="subtype_prefs_title">Keywords to not recommend: %1$s</string>
     <string name="subtype_prefs_boost">Prefer these sub-types of %1$s</string>
     <string name="subtype_prefs_block">Hide these sub-types of %1$s</string>
     <string name="subtype_prefs_boost_item">Boost %1$s + %2$s videos (never hidden)</string>
@@ -672,7 +672,7 @@
     <string name="feedback_natural">Tell Freshtube what to recommend…</string>
     <string name="feedback_natural_desc">One sentence, parsed on this device. Example: hide golf highlights, prefer football tutorials. Use Chinese or English category words.</string>
     <string name="feedback_natural_hint">e.g. hide golf highlights, prefer football tutorials</string>
-    <string name="feedback_natural_no_match">No preference recognized. Name a category and a sub-type, e.g. hide football highlights.</string>
+    <string name="feedback_natural_no_match">No preference recognized. Please name both a category and a sub-type, e.g. don\'t recommend football highlights.</string>
     <string name="feedback_natural_no_rule">Nothing applicable. Try: hide golf highlights, prefer football tutorials.</string>
     <string name="feedback_natural_block">Hide</string>
     <string name="feedback_natural_boost">Prefer</string>
@@ -705,9 +705,9 @@
     <string name="subtype_commentary">Commentary</string>
     <string name="subtype_fullmatch">Full match</string>
     <string name="dislike_group">Don\'t like this category: %1$s</string>
-    <string name="group_disliked">Category hidden from Home. Restore it in Settings → blocked categories.</string>
-    <string name="blocked_groups">Blocked categories</string>
-    <string name="blocked_groups_manage">Manage blocked categories</string>
+    <string name="group_disliked">Category hidden from Home. Restore it in Settings → hidden categories.</string>
+    <string name="blocked_groups">Hidden categories</string>
+    <string name="blocked_groups_manage">Manage hidden categories</string>
     <string name="blocked_groups_current">Tap a category to restore it</string>
     <!-- Preferred languages (multi-select) -->
     <string name="preferred_languages">Preferred languages</string>

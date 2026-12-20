@@ -105,7 +105,7 @@
     <string name="player_full_date">概要欄に正確な日付を表示</string>
     <string name="open_channel">チャンネルを開く</string>
     <string name="open_playlist">再生リストを開く</string>
-    <string name="not_interested">興味なし</string>
+    <string name="not_interested">この動画に興味なし</string>
     <string name="not_recommend_channel">チャンネルをおすすめに表示しない</string>
     <string name="you_wont_see_this_video">おすすめから動画が削除されました</string>
     <string name="you_wont_see_this_channel">今後このチャンネルの動画はおすすめされなくなります</string>
@@ -761,17 +761,17 @@
     <plurals name="seconds">
         <item quantity="other">%s 秒</item>
     </plurals>
-    <string name="blocked_groups">ブロック中のカテゴリ</string>
+    <string name="blocked_groups">非表示中のカテゴリ</string>
     <string name="blocked_groups_current">カテゴリをタップして復元</string>
-    <string name="blocked_groups_manage">ブロック中のカテゴリを管理</string>
-    <string name="block_topic">この種の動画をブロック</string>
-    <string name="block_topic_preview">この種の動画をブロック：%1$s</string>
+    <string name="blocked_groups_manage">非表示中のカテゴリを管理</string>
+    <string name="block_topic">この種の動画をおすすめしない</string>
+    <string name="block_topic_preview">この種の動画をおすすめしない：%1$s</string>
     <string name="block_topic_desc">カテゴリ：%1$s。タイトルまたはチャンネル名にこの語を含むホーム動画をすべて非表示にします（登録チャンネルと検索には影響しません）。短い語ほど範囲が広がります。下で編集できます。</string>
-    <string name="block_topic_done">ブロックしたキーワード：%1$s</string>
-    <string name="subtype_prefs">この種類を詳細設定…</string>
+    <string name="block_topic_done">おすすめしないキーワードを追加：%1$s</string>
+    <string name="subtype_prefs">おすすめしないキーワード…</string>
     <string name="subtype_prefs_desc">あるカテゴリの動画をどう推薦するか設定します。ルールはタイトル/チャンネルに「大カテゴリ語」と「サブタイプ語」の両方が含まれる場合のみ適用されます（例：サッカーのリーグ戦は残し、ハイライトだけ非表示）。</string>
     <string name="subtype_prefs_scope_hint">大カテゴリ語（例：サッカー、ゴルフ）</string>
-    <string name="subtype_prefs_title">詳細設定: %1$s</string>
+    <string name="subtype_prefs_title">おすすめしないキーワード: %1$s</string>
     <string name="subtype_prefs_boost">%1$s のこれらのサブタイプを優先</string>
     <string name="subtype_prefs_block">%1$s のこれらのサブタイプを非表示</string>
     <string name="subtype_prefs_boost_item">%1$s + %2$s 動画を優先（他は非表示にしない）</string>
@@ -781,7 +781,7 @@
     <string name="feedback_natural">Freshtube に好みを伝える…</string>
     <string name="feedback_natural_desc">1 文で入力すると端末内で解析します。カテゴリ語は中国語・英語で入力してください。例：别推高尔夫集锦，多看足球教学。</string>
     <string name="feedback_natural_hint">例：ゴルフのハイライトは非表示、サッカーのチュートリアルは優先</string>
-    <string name="feedback_natural_no_match">好みを認識できませんでした。カテゴリとサブタイプの両方を指定してください。例：サッカーのハイライトを非表示。</string>
+    <string name="feedback_natural_no_match">設定を認識できませんでした。カテゴリとサブタイプの両方を指定してください。例：サッカーのハイライトをおすすめしない。</string>
     <string name="feedback_natural_no_rule">適用できる規則がありません。試してください：ゴルフのハイライトは非表示、サッカーのチュートリアルは優先。</string>
     <string name="feedback_natural_block">非表示</string>
     <string name="feedback_natural_boost">優先</string>
@@ -833,7 +833,7 @@
     <string name="filter_words_empty">フィルタ語はまだありません</string>
     <string name="filter_words_hint">ホームからフィルタする単語を入力</string>
     <string name="filter_words_manage">フィルタ語を管理</string>
-    <string name="group_disliked">カテゴリをホームから非表示にしました。「設定 → ブロック中のカテゴリ」で復元できます</string>
+    <string name="group_disliked">カテゴリをホームから非表示にしました。「設定 → 非表示中のカテゴリ」で復元できます</string>
     <string name="lang_follow_default_subtitle">字幕言語をリセットしてUI言語+動画言語に従う</string>
     <string name="lang_follow_default_video">動画言語をリセットしてUI言語に従う</string>
     <string name="lang_reset_done">デフォルトに戻しました。メニューを開き直すと変更が反映されます</string>

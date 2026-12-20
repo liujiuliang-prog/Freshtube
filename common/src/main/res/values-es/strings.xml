@@ -100,7 +100,7 @@
     <string name="player_full_date">Fecha exacta en descripción</string>
     <string name="open_channel">Abrir canal</string>
     <string name="open_playlist">Abrir lista de reproducción</string>
-    <string name="not_interested">No me interesa</string>
+    <string name="not_interested">No me interesa este vídeo</string>
     <string name="not_recommend_channel">No recomendar canal</string>
     <string name="you_wont_see_this_video">Vídeo eliminado de recomendaciones</string>
     <string name="you_wont_see_this_channel">No verás este canal en las recomendaciones.</string>
@@ -763,17 +763,17 @@
         <item quantity="one">%s segundo</item>
         <item quantity="other">%s segundos</item>
     </plurals>
-    <string name="blocked_groups">Categorías bloqueadas</string>
+    <string name="blocked_groups">Categorías ocultas</string>
     <string name="blocked_groups_current">Toca una categoría para restaurarla</string>
-    <string name="blocked_groups_manage">Gestionar categorías bloqueadas</string>
-    <string name="block_topic">Bloquear este tipo de vídeo</string>
-    <string name="block_topic_preview">Bloquear este tipo: %1$s</string>
-    <string name="block_topic_desc">Categoría: %1$s. Oculta todos los vídeos del Inicio cuyo título o canal contenga esta palabra (Suscripciones y Búsqueda no se ven afectadas). Una palabra más corta bloquea más. Edítala abajo.</string>
-    <string name="block_topic_done">Palabra clave bloqueada: %1$s</string>
-    <string name="subtype_prefs">Ajustar este tipo…</string>
+    <string name="blocked_groups_manage">Gestionar categorías ocultas</string>
+    <string name="block_topic">No recomendar este tipo de vídeo</string>
+    <string name="block_topic_preview">No recomendar este tipo: %1$s</string>
+    <string name="block_topic_desc">Categoría: %1$s. Oculta todos los vídeos del Inicio cuyo título o canal contenga esta palabra (Suscripciones y Búsqueda no se ven afectadas). Una palabra más corta abarca más. Edítala abajo.</string>
+    <string name="block_topic_done">Palabra clave añadida a no recomendar: %1$s</string>
+    <string name="subtype_prefs">Palabras clave que no recomendar…</string>
     <string name="subtype_prefs_desc">Configura cómo se recomiendan los vídeos de una categoría. Una regla solo se aplica cuando el título/canal contiene tanto la palabra de categoría como la de sub-tipo (p. ej. conservar la liga de fútbol y ocultar solo los resúmenes).</string>
     <string name="subtype_prefs_scope_hint">Palabra de categoría (p. ej. fútbol, golf)</string>
-    <string name="subtype_prefs_title">Ajustar: %1$s</string>
+    <string name="subtype_prefs_title">Palabras clave que no recomendar: %1$s</string>
     <string name="subtype_prefs_boost">Preferir estos sub-tipos de %1$s</string>
     <string name="subtype_prefs_block">Ocultar estos sub-tipos de %1$s</string>
     <string name="subtype_prefs_boost_item">Priorizar vídeos de %1$s + %2$s (no oculta los demás)</string>
@@ -783,7 +783,7 @@
     <string name="feedback_natural">Dile a Freshtube qué recomendar…</string>
     <string name="feedback_natural_desc">Escribe una frase y se analiza en el dispositivo. Usa palabras de categoría en chino o inglés. Ejemplo: 别推高尔夫集锦，多看足球教学.</string>
     <string name="feedback_natural_hint">Ejemplo: 别推高尔夫集锦，多看足球教学</string>
-    <string name="feedback_natural_no_match">No se reconoció ninguna preferencia. Indica categoría y subtipo, p. ej. 屏蔽足球集锦.</string>
+    <string name="feedback_natural_no_match">No se reconoció ninguna preferencia. Indica categoría y subtipo, p. ej. no recomendar resúmenes de fútbol.</string>
     <string name="feedback_natural_no_rule">No hay reglas aplicables. Prueba: 别推高尔夫集锦，多看足球教学.</string>
     <string name="feedback_natural_block">Ocultar</string>
     <string name="feedback_natural_boost">Priorizar</string>
@@ -835,7 +835,7 @@
     <string name="filter_words_empty">Aún no hay palabras filtradas</string>
     <string name="filter_words_hint">Introduce una palabra para filtrar del Inicio</string>
     <string name="filter_words_manage">Gestionar palabras filtradas</string>
-    <string name="group_disliked">Categoría ocultada del Inicio. Restaurarla en Ajustes → Categorías bloqueadas.</string>
+    <string name="group_disliked">Categoría ocultada del Inicio. Restaurarla en Ajustes → Categorías ocultas.</string>
     <string name="lang_follow_default_subtitle">Restablecer idiomas de subtítulos para seguir los idiomas de interfaz + vídeo</string>
     <string name="lang_follow_default_video">Restablecer idiomas de vídeo para seguir el idioma de interfaz</string>
     <string name="lang_reset_done">Restablecido al valor predeterminado. Vuelve a abrir el menú para ver el cambio.</string>

@@ -391,64 +391,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     /**
-     * SmartTube-JL: block a whole category of videos by title keyword.
-     * Shown alongside "Not interested" on Home videos. The user edits/confirms the
-     * keyword (Chinese titles have no word boundaries, so auto-extraction is unreliable),
-     * then it is saved to BlockedTopicData — HomeFeedFilter drops any video whose title
-     * or author contains it, across all channels. Subscriptions/Search are unaffected.
-     */
-    private void appendBlockTopicButton() {
-        if (mVideo == null || mVideo.mediaItem == null) {
-            return;
-        }
-        // Only meaningful on the Home feed (the only place BlockedTopicData applies).
-        if (!mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
-            return;
-        }
-
-        String title = mVideo.getTitle();
-        if (Helpers.allNulls(title)) {
-            return;
-        }
-
-        // Make "this kind" explicit: show the concrete keyword preview on the button
-        // and the category + matching boundary in the confirm dialog. This avoids the
-        // ambiguity of "is it music / a music genre / a country's music?".
-        String keywordPreview = com.liskovsoft.smartyoutubetv2.common.misc.recommend.TopicLabelUtil.preview(title);
-        String categoryName = mVideo.getGroupTitle();
-        if (TextUtils.isEmpty(categoryName)) {
-            categoryName = mVideo.category;
-        }
-        if (TextUtils.isEmpty(categoryName)) {
-            categoryName = getContext().getString(R.string.block_topic);
-        }
-        final String finalCategoryName = categoryName;
-
-        String buttonLabel = TextUtils.isEmpty(keywordPreview)
-                ? getContext().getString(R.string.block_topic)
-                : getContext().getString(R.string.block_topic_preview, keywordPreview);
-        String desc = getContext().getString(R.string.block_topic_desc, finalCategoryName);
-
-        mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(buttonLabel, optionItem ->
-                        SimpleEditDialog.showWithDesc(
-                                getContext(),
-                                getContext().getString(R.string.block_topic),
-                                desc,
-                                getContext().getString(R.string.block_topic_hint),
-                                title,
-                                newValue -> {
-                                    if (!TextUtils.isEmpty(newValue) && !TextUtils.isEmpty(newValue.trim())) {
-                                        String applied = newValue.trim();
-                                        BlockedTopicData.instance(getContext()).addTopic(applied);
-                                        MessageHelpers.showMessage(getContext(), R.string.block_topic_done, applied);
-                                        removeSuggestedItemFromFeed();
-                                    }
-                                    return true; // SimpleEditDialog.OnChange
-                                })));
-    }
-
-    /**
      * Freshtube: fine-grained "big category × sub-type" preference. Fixes the
      * over-block / over-recommend problem (e.g. football highlights vs league vs
      * World Cup; golf tutorial vs match vs course). Step 1 confirms the scope
@@ -1403,14 +1345,22 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_CREATE_PLAYLIST, new MenuAction(this::appendCreatePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_RENAME_PLAYLIST, new MenuAction(this::appendRenamePlaylistButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST, new MenuAction(this::appendAddToNewPlaylistButton, false));
+        // Freshtube: the "not interested" family is ordered by scope, smallest first.
+        // 1) this video  2) this channel  3) fine-grained keywords  4) this batch  5) this whole shelf.
+        // The "block this kind" (auto-derive a category from the video title) entry was
+        // removed at the user's request: turning a long title into a category was not
+        // the intent. appendNotRecommendChannelButton keeps its own enable switch,
+        // so folding it into this group preserves per-item toggling.
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(() -> {
             appendNotInterestedButton();
-            appendBlockTopicButton();
+            appendNotRecommendChannelButton();
             appendSubtypePrefsButton();
-            appendDislikeGroupButton();
             appendDislikeBatchButton();
+            appendDislikeGroupButton();
         }, true));
-        mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
+        // Already appended above in the fixed order; keep the standalone entry a no-op
+        // so a custom menu order can never duplicate it.
+        mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(() -> {}, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_BLOCK_CHANNEL, new MenuAction(this::appendBlockChannelButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_MARK_AS_WATCHED, new MenuAction(this::appendMarkAsWatchedButton, false));

@@ -100,7 +100,7 @@
     <string name="player_full_date">於描述框顯示完整日期</string>
     <string name="open_channel">開啟頻道</string>
     <string name="open_playlist">開啟播放清單</string>
-    <string name="not_interested">沒興趣</string>
+    <string name="not_interested">對此影片沒興趣</string>
     <string name="you_wont_see_this_video">影片已經從推薦中刪除</string>
     <string name="settings_search">搜尋</string>
     <string name="dialog_search">搜尋</string>
@@ -761,19 +761,19 @@
     <plurals name="seconds">
         <item quantity="other">%s 秒</item>
     </plurals>
-    <string name="blocked_groups">已封鎖的分類</string>
+    <string name="blocked_groups">已隱藏的分類</string>
     <string name="blocked_groups_current">點選分類以還原</string>
-    <string name="blocked_groups_manage">管理已封鎖的分類</string>
-    <string name="block_topic">封鎖這類影片</string>
-    <string name="block_topic_preview">封鎖這類影片：%1$s</string>
-    <string name="block_topic_desc">類別：%1$s。將隱藏首頁中所有標題或頻道名含此詞的影片（不影響訂閱和搜尋）。詞越短封鎖越廣，可在下方修改。</string>
-    <string name="block_topic_done">已封鎖關鍵字：%1$s</string>
-    <string name="subtype_prefs">這類內容精細設定…</string>
-    <string name="subtype_prefs_desc">設定某一類影片如何推薦。規則僅在標題/頻道同時包含「大類詞」和「子類詞」時生效——如此可保留足球聯賽，只封鎖集錦。</string>
+    <string name="blocked_groups_manage">管理已隱藏的分類</string>
+    <string name="block_topic">不推薦這類影片</string>
+    <string name="block_topic_preview">不推薦這類影片：%1$s</string>
+    <string name="block_topic_desc">類別：%1$s。將從首頁隱藏標題或頻道名含此詞的影片（不影響訂閱和搜尋）。詞越短範圍越廣，可在下方修改。</string>
+    <string name="block_topic_done">已加入不推薦關鍵字：%1$s</string>
+    <string name="subtype_prefs">不推薦的關鍵字…</string>
+    <string name="subtype_prefs_desc">設定某一類影片如何推薦。規則僅在標題/頻道同時包含「大類詞」和「子類詞」時生效——如此可保留足球聯賽，只不推薦集錦。</string>
     <string name="subtype_prefs_scope_hint">大類詞（如 足球、高爾夫）</string>
-    <string name="subtype_prefs_title">精細設定：%1$s</string>
+    <string name="subtype_prefs_title">不推薦的關鍵字：%1$s</string>
     <string name="subtype_prefs_boost">優先推薦 %1$s 的這些子類</string>
-    <string name="subtype_prefs_block">封鎖 %1$s 的這些子類</string>
+    <string name="subtype_prefs_block">不推薦 %1$s 的這些子類</string>
     <string name="subtype_prefs_boost_item">優先推薦 %1$s + %2$s 影片（不隱藏其他）</string>
     <string name="subtype_prefs_block_item">隱藏 %1$s + %2$s 影片</string>
 
@@ -781,7 +781,7 @@
     <string name="feedback_natural">告訴 Freshtube 想看什麼…</string>
     <string name="feedback_natural_desc">一句話，本機解析。例如：別推高爾夫集錦，多看足球教學。大類詞支援中文或英文。</string>
     <string name="feedback_natural_hint">例如：別推高爾夫集錦，多看足球教學</string>
-    <string name="feedback_natural_no_match">沒辨識出偏好。請同時說出大類與子類型，例如：封鎖足球集錦。</string>
+    <string name="feedback_natural_no_match">沒識別出偏好。請同時說出大類和子類型，例如：不推薦足球集錦。</string>
     <string name="feedback_natural_no_rule">沒有可套用的規則。試試：別推高爾夫集錦，多看足球教學。</string>
     <string name="feedback_natural_block">隱藏</string>
     <string name="feedback_natural_boost">優先</string>
@@ -814,7 +814,7 @@
     <string name="subtype_commentary">解說</string>
     <string name="subtype_fullmatch">全場回放</string>
     <string name="block_topic_hint">編輯關鍵字：標題中含此詞的影片將從首頁隱藏</string>
-    <string name="dislike_batch">這批我都不感興趣…</string>
+    <string name="dislike_batch">這批都不感興趣…</string>
     <string name="dislike_batch_channels">這些頻道</string>
     <string name="dislike_batch_channels_desc">到處隱藏這些頻道</string>
     <string name="dislike_batch_channels_done">已封鎖頻道</string>
@@ -833,7 +833,7 @@
     <string name="filter_words_empty">尚無篩選詞</string>
     <string name="filter_words_hint">輸入要從首頁篩選的詞</string>
     <string name="filter_words_manage">管理篩選詞</string>
-    <string name="group_disliked">分類已從首頁隱藏，可在「設定 → 已封鎖的分類」中還原</string>
+    <string name="group_disliked">分類已從首頁隱藏，可在「設定 → 已隱藏的分類」中還原</string>
     <string name="lang_follow_default_subtitle">重設字幕語言，恢復跟隨介面語言+影片語言</string>
     <string name="lang_follow_default_video">重設影片語言，恢復跟隨介面語言</string>
     <string name="lang_reset_done">已還原預設，重新開啟選單即可看到變更</string>

@@ -1,0 +1,66 @@
+package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
+
+import org.junit.Test;
+
+import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.Action;
+import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.Button;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class MouseInputMapperTest {
+
+    @Test
+    public void leftShortIsConfirm() {
+        assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false));
+    }
+
+    @Test
+    public void leftLongIsMenu() {
+        assertEquals(Action.MENU, MouseInputMapper.resolveClick(Button.LEFT, true));
+    }
+
+    @Test
+    public void rightShortIsBack() {
+        assertEquals(Action.BACK, MouseInputMapper.resolveClick(Button.RIGHT, false));
+    }
+
+    @Test
+    public void rightLongIsHome() {
+        assertEquals(Action.HOME, MouseInputMapper.resolveClick(Button.RIGHT, true));
+    }
+
+    @Test
+    public void middleIsMenuRegardlessOfDuration() {
+        assertEquals(Action.MENU, MouseInputMapper.resolveClick(Button.MIDDLE, false));
+        assertEquals(Action.MENU, MouseInputMapper.resolveClick(Button.MIDDLE, true));
+    }
+
+    @Test
+    public void wheelUpIsPageUp() {
+        assertEquals(Action.PAGE_UP, MouseInputMapper.resolveWheel(-1.0f));
+    }
+
+    @Test
+    public void wheelDownIsPageDown() {
+        assertEquals(Action.PAGE_DOWN, MouseInputMapper.resolveWheel(1.0f));
+    }
+
+    @Test
+    public void zeroWheelIsNone() {
+        assertEquals(Action.NONE, MouseInputMapper.resolveWheel(0.0f));
+    }
+
+    @Test
+    public void longPressCapabilityOnlyForLeftAndRight() {
+        assertTrue(MouseInputMapper.isLongPressCapable(Button.LEFT));
+        assertTrue(MouseInputMapper.isLongPressCapable(Button.RIGHT));
+        assertFalse(MouseInputMapper.isLongPressCapable(Button.MIDDLE));
+        assertFalse(MouseInputMapper.isLongPressCapable(Button.WHEEL_UP));
+    }
+
+    @Test
+    public void nullButtonIsNone() {
+        assertEquals(Action.NONE, MouseInputMapper.resolveClick(null, false));
+    }
+}

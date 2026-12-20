@@ -847,4 +847,5 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <string name="mouse_input_controls">Mouse controls (left tap=OK, left hold=menu, right tap=back, right hold=home, middle=menu, wheel=page up/down)</string>
 </resources>

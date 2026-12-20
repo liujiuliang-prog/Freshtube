@@ -1,0 +1,80 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/AccountIdentity.java b/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/AccountIdentity.java
+new file mode 100644
+index 0000000..8b7aca2
+--- /dev/null
++++ b/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/AccountIdentity.java
+@@ -0,0 +1,49 @@
++package com.liskovsoft.googlecommon.service.oauth;
++
++/**
++ * Pure-JVM account identity rules. Kept Android-free so the decision logic can be
++ * unit tested without Robolectric or device dependencies.
++ *
++ * <p>Identity pitfall: every channel under one Google account shares the same
++ * refreshToken. A null pageId must therefore NEVER be treated as an equal pageId
++ * (a naive equals(null, null) returns true), otherwise two different channels are
++ * merged into one, account switching breaks and the app boots back into the first
++ * channel.</p>
++ */
++public final class AccountIdentity {
++    private AccountIdentity() {
++    }
++
++    /**
++     * Decide whether two account records refer to the same channel.
++     *
++     * @param tokenA/B    refreshToken (shared across all channels of one Google account)
++     * @param pageIdA/B   brand-channel page id, may be null for the main channel
++     * @param nameA/B     display name
++     * @param emailA/B    account email, may be null before profile sync
++     * @param channelA/B  channel name, may be null
++     */
++    public static boolean isSameAccount(
++            String tokenA, String pageIdA, String nameA, String emailA, String channelA,
++            String tokenB, String pageIdB, String nameB, String emailB, String channelB) {
++        boolean tokenEquals = eq(tokenA, tokenB);
++        // Critical: a null pageId is NOT an identity. Without this guard, two
++        // distinct channels sharing one token (both pageId==null) compare equal.
++        boolean pageIdEquals = pageIdA != null && eq(pageIdA, pageIdB);
++        boolean nameEquals = eq(nameA, nameB);
++        boolean emailEquals = emailA == null || emailB == null || eq(emailA, emailB);
++        boolean channelEquals = channelA == null || channelB == null || eq(channelA, channelB);
++
++        return (tokenEquals && pageIdEquals) || (nameEquals && emailEquals && channelEquals);
++    }
++
++    private static boolean eq(Object a, Object b) {
++        if (a == null && b == null) {
++            return true;
++        }
++        if (a == null || b == null) {
++            return false;
++        }
++        return a.equals(b);
++    }
++}
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/YouTubeAccount.java b/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/YouTubeAccount.java
+index 2da7f84..8c49716 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/YouTubeAccount.java
++++ b/youtubeapi/src/main/java/com/liskovsoft/googlecommon/service/oauth/YouTubeAccount.java
+@@ -108,17 +108,9 @@ public class YouTubeAccount implements Account {
+     public boolean equals(Object obj) {
+         if (obj instanceof YouTubeAccount) {
+             YouTubeAccount account = (YouTubeAccount) obj;
+-            String token = account.getRefreshToken();
+-            String pageId = account.getPageIdToken();
+-            String name = account.getName();
+-            String email = account.getEmail();
+-            String channel = account.getChannelName();
+-            boolean tokenEquals = Helpers.equals(token, getRefreshToken());
+-            boolean pageIdEquals = Helpers.equals(pageId, getPageIdToken());
+-            boolean nameEquals = Helpers.equals(name, getName());
+-            boolean emailEquals = email == null || getEmail() == null || Helpers.equals(email, getEmail());
+-            boolean channelEquals = channel == null || getChannelName() == null || Helpers.equals(channel, getChannelName());
+-            return (tokenEquals && pageIdEquals) || (nameEquals && emailEquals && channelEquals);
++            return AccountIdentity.isSameAccount(
++                    getRefreshToken(), getPageIdToken(), getName(), getEmail(), getChannelName(),
++                    account.getRefreshToken(), account.getPageIdToken(), account.getName(), account.getEmail(), account.getChannelName());
+         }
+ 
+         return super.equals(obj);

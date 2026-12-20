@@ -1,0 +1,86 @@
+name: Freshtube Release
+
+# 用法：本地打 tag 并推送，云端自动编译 + 上传 APK（不上传 zip）
+#   git tag v34.11-fq && git push origin v34.11-fq
+# 依赖仓库 Secrets: FRESHTUBE_TOKEN（classic PAT，勾 repo；也可用内置 GITHUB_TOKEN）
+on:
+  push:
+    tags:
+      - 'v*-fq'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 34.12-fq）'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Apply MediaServiceCore account-identity patch
+        # 账号修复提交只存在于本地分支，上游取不到；用仓库内补丁兜底
+        run: |
+          git -C MediaServiceCore apply --check ../patches/mediaservicecore-account-identity-fix.patch 2>/dev/null && \
+            git -C MediaServiceCore apply ../patches/mediaservicecore-account-identity-fix.patch || \
+            echo "补丁已应用或不适用，跳过"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          echo "value=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Build (ststable debug)
+        run: |
+          chmod +x gradlew
+          ./gradlew :smarttubetv:assembleStstableDebug --no-parallel --max-workers=1
+
+      - name: Locate APK
+        id: apk
+        run: |
+          APK="smarttubetv/build/outputs/apk/ststable/debug/SmartTube_stable_${{ steps.ver.outputs.value }}_universal.apk"
+          [ -f "$APK" ] || APK="$(find smarttubetv/build/outputs/apk -name '*ststable*universal*.apk' | head -1)"
+          [ -f "$APK" ] || { echo "APK not found" >&2; exit 1; }
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$APK")" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.FRESHTUBE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.ver.outputs.value }}
+          APK: ${{ steps.apk.outputs.path }}
+          ASSET: ${{ steps.apk.outputs.name }}
+        run: |
+          API="https://api.github.com/repos/${{ github.repository }}/releases"
+          ID=$(curl -s -H "Authorization: token $GH_TOKEN" "$API/tags/$TAG" | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))" 2>/dev/null || true)
+          if [ -z "$ID" ]; then
+            PAYLOAD=$(python3 -c "import json,sys;print(json.dumps({'tag_name':sys.argv[1],'name':'Freshtube '+sys.argv[2],'body':'Freshtube '+sys.argv[2]+' — 源码构建，无账号信息。','draft':False,'prerelease':False}))" "$TAG" "${TAG#v}")
+            ID=$(curl -s -H "Authorization: token $GH_TOKEN" -X POST "$API" -d "$PAYLOAD" | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))")
+          fi
+          [ -n "$ID" ] || { echo "create release failed" >&2; exit 1; }
+          HTTP=$(curl -s -o /tmp/resp.json -w "%{http_code}" \
+            -H "Authorization: token $GH_TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -X POST "https://uploads.github.com/repos/${{ github.repository }}/releases/$ID/assets?name=$ASSET" \
+            --data-binary "@$APK")
+          [ "$HTTP" = "201" ] || { echo "upload failed: $(cat /tmp/resp.json)" >&2; exit 1; }
+          echo "Released: https://github.com/${{ github.repository }}/releases/tag/$TAG"

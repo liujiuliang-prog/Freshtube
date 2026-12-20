@@ -31,6 +31,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -416,6 +417,40 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                                     }
                                     return true; // SimpleEditDialog.OnChange
                                 })));
+    }
+
+    /**
+     * FreshQueue: dislike a whole Home row/category ("the 歌谣曲 shelf"). Uses the
+     * row title already carried by the video (Video.getGroupTitle() == MediaGroup.getTitle()),
+     * stores it in BlockedGroupData, and HomeFeedFilter then drops that entire row on
+     * every Home load. Subscriptions/Search are unaffected. Recovery is available in
+     * Settings → blocked categories.
+     */
+    private void appendDislikeGroupButton() {
+        if (mVideo == null || !mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
+            return;
+        }
+
+        final String groupTitle = mVideo.getGroupTitle();
+        if (TextUtils.isEmpty(groupTitle)) {
+            return;
+        }
+
+        BlockedGroupData blockedGroups = BlockedGroupData.instance(getContext());
+        // Already blocked: nothing to offer.
+        if (blockedGroups.contains(groupTitle)) {
+            return;
+        }
+
+        String label = getContext().getString(R.string.dislike_group, groupTitle);
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(label, optionItem -> {
+                    blockedGroups.addGroup(groupTitle);
+                    MessageHelpers.showMessage(getContext(), R.string.group_disliked);
+                    // Refresh Home so the whole row disappears immediately.
+                    BrowsePresenter.instance(getContext()).refresh();
+                    mDialogPresenter.closeDialog();
+                }));
     }
 
     private void markAsNotInterested(String feedbackToken) {
@@ -1146,6 +1181,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_INTERESTED, new MenuAction(() -> {
             appendNotInterestedButton();
             appendBlockTopicButton();
+            appendDislikeGroupButton();
         }, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL, new MenuAction(this::appendNotRecommendChannelButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS, new MenuAction(() -> { appendRemoveFromSubscriptionsButton(); appendRemoveFromNotificationsButton(); }, true));

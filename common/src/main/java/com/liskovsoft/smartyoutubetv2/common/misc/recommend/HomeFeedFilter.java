@@ -11,6 +11,7 @@ import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
@@ -31,6 +32,10 @@ import java.util.Set;
  * Runs on the whole home feed (all rows) right before rendering, on top of YouTube's
  * native recommendations. No AI, no changes to YouTube's algorithm — purely local
  * filtering / de-duplication / frequency capping.
+ *
+ * Row-level rule (runs first):
+ *  0. Drop an entire row when the user disliked its category (BlockedGroupData),
+ *     matched by exact row title. Applies to Home only.
  *
  * P0 rules (in order):
  *  1. Drop already-watched videos
@@ -83,6 +88,7 @@ public class HomeFeedFilter {
         final Set<String> watchedIds = collectWatchedIds(context);
         final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
+        final BlockedGroupData blockedGroups = BlockedGroupData.instance(context);
         final Set<String> subscribedIds = collectSubscribedIds(context);
         final ChannelTopicTable topicTable = ChannelTopicTable.instance(context);
         final RecommendTimingData timingData = RecommendTimingData.instance(context);
@@ -93,6 +99,12 @@ public class HomeFeedFilter {
         final Map<String, Integer> topicCounts = new HashMap<>();
 
         Helpers.removeIf(mediaGroups, mediaGroup -> {
+            // Rule 0 (row-level): drop the whole row if the user disliked this
+            // category. Exact title match so unrelated rows are not affected.
+            if (mediaGroup != null && blockedGroups.contains(mediaGroup.getTitle())) {
+                return true;
+            }
+
             List<MediaItem> items = mediaGroup != null ? mediaGroup.getMediaItems() : null;
             if (items == null || items.isEmpty()) {
                 return true; // remove empty rows

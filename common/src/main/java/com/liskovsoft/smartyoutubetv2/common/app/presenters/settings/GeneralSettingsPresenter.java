@@ -22,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.provide
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedGroupData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedTopicData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -82,6 +83,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         appendContextMenuItemsCategory(settingsPresenter);
         appendHideContent(settingsPresenter);
         appendFilterWordsButton(settingsPresenter);
+        appendBlockedGroupsButton(settingsPresenter);
         appendAppExitCategory(settingsPresenter);
         appendBackgroundPlaybackCategory(settingsPresenter);
         appendScreenDimmingCategory(settingsPresenter);
@@ -231,6 +233,32 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         dialog.appendRadioCategory(getContext().getString(R.string.filter_words_current), words);
 
         dialog.showDialog(getContext().getString(R.string.filter_words));
+    }
+
+    /**
+     * FreshQueue: entry to the blocked categories manager. These are Home rows the
+     * user disliked via "Don't like this category"; tapping one restores it.
+     */
+    private void appendBlockedGroupsButton(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.blocked_groups_manage),
+                option -> showBlockedGroupsDialog()));
+    }
+
+    private void showBlockedGroupsDialog() {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        BlockedGroupData data = BlockedGroupData.instance(getContext());
+
+        List<OptionItem> groups = new ArrayList<>();
+        for (String group : data.getGroups()) {
+            groups.add(UiOptionItem.from(group, option -> {
+                data.removeGroup(group);
+                showBlockedGroupsDialog(); // refresh the list
+            }));
+        }
+
+        dialog.appendRadioCategory(getContext().getString(R.string.blocked_groups_current), groups);
+        dialog.showDialog(getContext().getString(R.string.blocked_groups));
     }
 
     private void appendContextMenuItemsCategory(AppDialogPresenter settingsPresenter) {

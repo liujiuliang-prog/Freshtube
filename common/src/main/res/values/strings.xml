@@ -655,6 +655,11 @@
     <string name="filter_words_empty">No filtered words yet</string>
     <string name="block_topic">Block this kind of video</string>
     <string name="block_topic_hint">Edit the keyword: videos with this word in the title will be hidden from Home</string>
+    <string name="dislike_group">Don\'t like this category: %1$s</string>
+    <string name="group_disliked">Category hidden from Home. Restore it in Settings → blocked categories.</string>
+    <string name="blocked_groups">Blocked categories</string>
+    <string name="blocked_groups_manage">Manage blocked categories</string>
+    <string name="blocked_groups_current">Tap a category to restore it</string>
     <string name="hide_watched_from_home">Hide watched videos from Home</string>
     <string name="hide_watched_from_watch_later">Remove watched videos from Watch later playlist</string>
     <string name="remote_control_dial">Show in YouTube cast list (DIAL)</string>

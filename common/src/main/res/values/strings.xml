@@ -667,6 +667,31 @@
     <string name="subtype_prefs_block">Hide these sub-types of %1$s</string>
     <string name="subtype_prefs_boost_item">Boost %1$s + %2$s videos (never hidden)</string>
     <string name="subtype_prefs_block_item">Hide %1$s + %2$s videos</string>
+
+    <!-- Freshtube: natural-language feedback on the Home section -->
+    <string name="feedback_natural">Tell Freshtube what to recommend…</string>
+    <string name="feedback_natural_desc">One sentence, parsed on this device. Example: hide golf highlights, prefer football tutorials. Use Chinese or English category words.</string>
+    <string name="feedback_natural_hint">e.g. hide golf highlights, prefer football tutorials</string>
+    <string name="feedback_natural_no_match">No preference recognized. Name a category and a sub-type, e.g. hide football highlights.</string>
+    <string name="feedback_natural_no_rule">Nothing applicable. Try: hide golf highlights, prefer football tutorials.</string>
+    <string name="feedback_natural_block">Hide</string>
+    <string name="feedback_natural_boost">Prefer</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">Applies only when a video title or channel contains BOTH %2$s and %3$s. Prefer = soft boost (never hidden). Hide = removed from Home.</string>
+    <string name="feedback_natural_preview">Recognized rules (uncheck any to remove)</string>
+    <string name="feedback_natural_preview_title">Feedback applied to Home</string>
+    <string name="feedback_cloud_source">Source: %1$s</string>
+    <string name="feedback_cloud_source_ai">cloud AI</string>
+    <string name="feedback_cloud_source_local">on-device</string>
+    <string name="feedback_cloud_conflict_count">%1$d conflict note(s):</string>
+    <string name="feedback_cloud_pending_count">%1$d item(s) need your confirmation.</string>
+    <string name="feedback_cloud_config">Cloud feedback settings</string>
+    <string name="feedback_cloud_config_desc">Optional. Enter your free Cloudflare Worker URL to let AI parse feedback and sync rules across devices. Leave empty to stay on-device.</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">Sync code (optional)</string>
+    <string name="feedback_cloud_sync_desc">Set the same 6-character code on devices that should share rules. Leave empty for a private anonymous ID on this device.</string>
+    <string name="feedback_cloud_sync_hint">6 characters, letters and numbers</string>
+    <string name="feedback_cloud_config_saved">Cloud feedback settings saved</string>
     <string name="subtype_tutorial">Tutorial</string>
     <string name="subtype_match">Match</string>
     <string name="subtype_highlights">Highlights</string>

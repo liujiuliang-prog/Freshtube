@@ -776,6 +776,31 @@
     <string name="subtype_prefs_block">封鎖 %1$s 的這些子類</string>
     <string name="subtype_prefs_boost_item">優先推薦 %1$s + %2$s 影片（不隱藏其他）</string>
     <string name="subtype_prefs_block_item">隱藏 %1$s + %2$s 影片</string>
+
+    <!-- Freshtube: 首頁自然語言回饋 -->
+    <string name="feedback_natural">告訴 Freshtube 想看什麼…</string>
+    <string name="feedback_natural_desc">一句話，本機解析。例如：別推高爾夫集錦，多看足球教學。大類詞支援中文或英文。</string>
+    <string name="feedback_natural_hint">例如：別推高爾夫集錦，多看足球教學</string>
+    <string name="feedback_natural_no_match">沒辨識出偏好。請同時說出大類與子類型，例如：封鎖足球集錦。</string>
+    <string name="feedback_natural_no_rule">沒有可套用的規則。試試：別推高爾夫集錦，多看足球教學。</string>
+    <string name="feedback_natural_block">隱藏</string>
+    <string name="feedback_natural_boost">優先</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">僅當影片標題或頻道名稱同時包含「%2$s」與「%3$s」時生效。優先=軟加權（不隱藏）；隱藏=從首頁移除。</string>
+    <string name="feedback_natural_preview">已辨識的規則（取消勾選即移除）</string>
+    <string name="feedback_natural_preview_title">回饋已套用到首頁</string>
+    <string name="feedback_cloud_source">來源：%1$s</string>
+    <string name="feedback_cloud_source_ai">雲端 AI</string>
+    <string name="feedback_cloud_source_local">本機解析</string>
+    <string name="feedback_cloud_conflict_count">%1$d 條衝突提示：</string>
+    <string name="feedback_cloud_pending_count">%1$d 條需你確認後才生效。</string>
+    <string name="feedback_cloud_config">雲端回饋設定</string>
+    <string name="feedback_cloud_config_desc">選用。填入你自己的免費 Cloudflare Worker 網址，讓 AI 解析回饋並在裝置間同步規則；留空則只用本機解析。</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">同步碼（選用）</string>
+    <string name="feedback_cloud_sync_desc">在需要共享規則的多台裝置上填同一個 6 位碼；留空則本機使用獨立匿名 ID。</string>
+    <string name="feedback_cloud_sync_hint">6 位字母或數字</string>
+    <string name="feedback_cloud_config_saved">雲端回饋設定已儲存</string>
     <string name="subtype_tutorial">教學</string>
     <string name="subtype_match">比賽</string>
     <string name="subtype_highlights">集錦</string>

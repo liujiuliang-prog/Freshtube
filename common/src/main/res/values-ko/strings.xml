@@ -776,6 +776,31 @@
     <string name="subtype_prefs_block">%1$s의 하위유형 숨기기</string>
     <string name="subtype_prefs_boost_item">%1$s + %2$s 동영상 우선(다른 것은 숨기지 않음)</string>
     <string name="subtype_prefs_block_item">%1$s + %2$s 동영상 숨기기</string>
+
+    <!-- Freshtube: 홈 자연어 피드백 -->
+    <string name="feedback_natural">Freshtube에 선호를 알려주세요…</string>
+    <string name="feedback_natural_desc">한 문장을 입력하면 기기에서 분석합니다. 카테고리 단어는 중국어 또는 영어로 입력하세요. 예: 别推高尔夫集锦，多看足球教学.</string>
+    <string name="feedback_natural_hint">예: 别推高尔夫集锦，多看足球教学</string>
+    <string name="feedback_natural_no_match">선호를 인식하지 못했습니다. 카테고리와 하위 유형을 모두 지정하세요. 예: 屏蔽足球集锦.</string>
+    <string name="feedback_natural_no_rule">적용할 규칙이 없습니다. 시도해 보세요: 别推高尔夫集锦，多看足球教学.</string>
+    <string name="feedback_natural_block">숨기기</string>
+    <string name="feedback_natural_boost">우선</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">동영상 제목이나 채널 이름에 %2$s와 %3$s가 모두 포함될 때만 적용. 우선=소프트 가중치(숨기지 않음). 숨기기=홈에서 제거.</string>
+    <string name="feedback_natural_preview">인식된 규칙 (선택 해제하면 제거)</string>
+    <string name="feedback_natural_preview_title">피드백을 홈에 적용했습니다</string>
+    <string name="feedback_cloud_source">출처：%1$s</string>
+    <string name="feedback_cloud_source_ai">클라우드 AI</string>
+    <string name="feedback_cloud_source_local">기기 내 분석</string>
+    <string name="feedback_cloud_conflict_count">%1$d건의 충돌 메모：</string>
+    <string name="feedback_cloud_pending_count">%1$d건은 확인 후 적용됩니다.</string>
+    <string name="feedback_cloud_config">클라우드 피드백 설정</string>
+    <string name="feedback_cloud_config_desc">선택 사항. 무료 Cloudflare Worker URL을 입력하면 AI가 피드백을 분석하고 기기 간 규칙을 동기화합니다. 비우면 기기 내 분석만 사용합니다.</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">동기화 코드 (선택)</string>
+    <string name="feedback_cloud_sync_desc">규칙을 공유할 기기에 같은 6자 코드를 입력하세요. 비우면 이 기기 전용 익명 ID를 사용합니다.</string>
+    <string name="feedback_cloud_sync_hint">6자리 영문과 숫자</string>
+    <string name="feedback_cloud_config_saved">클라우드 설정을 저장했습니다</string>
     <string name="subtype_tutorial">튜토리얼</string>
     <string name="subtype_match">경기</string>
     <string name="subtype_highlights">하이라이트</string>

@@ -776,6 +776,31 @@
     <string name="subtype_prefs_block">%1$s のこれらのサブタイプを非表示</string>
     <string name="subtype_prefs_boost_item">%1$s + %2$s 動画を優先（他は非表示にしない）</string>
     <string name="subtype_prefs_block_item">%1$s + %2$s 動画を非表示</string>
+
+    <!-- Freshtube: ホームの自然言語フィードバック -->
+    <string name="feedback_natural">Freshtube に好みを伝える…</string>
+    <string name="feedback_natural_desc">1 文で入力すると端末内で解析します。カテゴリ語は中国語・英語で入力してください。例：别推高尔夫集锦，多看足球教学。</string>
+    <string name="feedback_natural_hint">例：ゴルフのハイライトは非表示、サッカーのチュートリアルは優先</string>
+    <string name="feedback_natural_no_match">好みを認識できませんでした。カテゴリとサブタイプの両方を指定してください。例：サッカーのハイライトを非表示。</string>
+    <string name="feedback_natural_no_rule">適用できる規則がありません。試してください：ゴルフのハイライトは非表示、サッカーのチュートリアルは優先。</string>
+    <string name="feedback_natural_block">非表示</string>
+    <string name="feedback_natural_boost">優先</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">動画のタイトルまたはチャンネル名に「%2$s」と「%3$s」の両方が含まれる場合のみ適用。優先=ソフト優先（非表示にしない）。非表示=ホームから削除。</string>
+    <string name="feedback_natural_preview">認識した規則（チェックを外すと削除）</string>
+    <string name="feedback_natural_preview_title">フィードバックをホームに適用しました</string>
+    <string name="feedback_cloud_source">ソース：%1$s</string>
+    <string name="feedback_cloud_source_ai">クラウド AI</string>
+    <string name="feedback_cloud_source_local">端末内解析</string>
+    <string name="feedback_cloud_conflict_count">%1$d 件の競合メモ：</string>
+    <string name="feedback_cloud_pending_count">%1$d 件は確認後に適用されます。</string>
+    <string name="feedback_cloud_config">クラウドフィードバック設定</string>
+    <string name="feedback_cloud_config_desc">任意。無料の Cloudflare Worker URL を入力すると、AI がフィードバックを解析し端末間でルールを同期します。空欄なら端末内解析のみ。</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">同期コード（任意）</string>
+    <string name="feedback_cloud_sync_desc">ルールを共有する端末に同じ 6 文字コードを入力。空欄ならこの端末だけの匿名 ID を使います。</string>
+    <string name="feedback_cloud_sync_hint">6 文字の英数字</string>
+    <string name="feedback_cloud_config_saved">クラウド設定を保存しました</string>
     <string name="subtype_tutorial">チュートリアル</string>
     <string name="subtype_match">試合</string>
     <string name="subtype_highlights">ハイライト</string>

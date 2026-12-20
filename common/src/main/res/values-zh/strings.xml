@@ -777,6 +777,31 @@
     <string name="subtype_prefs_block">屏蔽 %1$s 的这些子类</string>
     <string name="subtype_prefs_boost_item">优先推荐 %1$s + %2$s 视频（不隐藏其他）</string>
     <string name="subtype_prefs_block_item">隐藏 %1$s + %2$s 视频</string>
+
+    <!-- Freshtube: 主页自然语言反馈 -->
+    <string name="feedback_natural">告诉 Freshtube 想看什么…</string>
+    <string name="feedback_natural_desc">一句话，本地解析。例如：别推高尔夫集锦，多看足球教学。大类词支持中文或英文。</string>
+    <string name="feedback_natural_hint">例如：别推高尔夫集锦，多看足球教学</string>
+    <string name="feedback_natural_no_match">没识别出偏好。请同时说出大类和子类型，例如：屏蔽足球集锦。</string>
+    <string name="feedback_natural_no_rule">没有可应用的规则。试试：别推高尔夫集锦，多看足球教学。</string>
+    <string name="feedback_natural_block">隐藏</string>
+    <string name="feedback_natural_boost">优先</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">仅当视频标题或频道名同时包含「%2$s」和「%3$s」时生效。优先=软加权（不隐藏）；隐藏=从首页移除。</string>
+    <string name="feedback_natural_preview">已识别的规则（取消勾选即移除）</string>
+    <string name="feedback_natural_preview_title">反馈已应用到首页</string>
+    <string name="feedback_cloud_source">来源：%1$s</string>
+    <string name="feedback_cloud_source_ai">云端 AI</string>
+    <string name="feedback_cloud_source_local">本机解析</string>
+    <string name="feedback_cloud_conflict_count">%1$d 条冲突提示：</string>
+    <string name="feedback_cloud_pending_count">%1$d 条需你确认后才生效。</string>
+    <string name="feedback_cloud_config">云端反馈设置</string>
+    <string name="feedback_cloud_config_desc">可选。填入你自己的免费 Cloudflare Worker 地址，让 AI 解析反馈并在设备间同步规则；留空则只用本机解析。</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">同步码（可选）</string>
+    <string name="feedback_cloud_sync_desc">在需要共享规则的多台设备上填同一个 6 位码；留空则本机使用独立匿名 ID。</string>
+    <string name="feedback_cloud_sync_hint">6 位字母或数字</string>
+    <string name="feedback_cloud_config_saved">云端反馈设置已保存</string>
     <string name="subtype_tutorial">教学</string>
     <string name="subtype_match">比赛</string>
     <string name="subtype_highlights">集锦</string>

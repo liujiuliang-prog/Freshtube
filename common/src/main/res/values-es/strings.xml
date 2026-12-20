@@ -778,6 +778,31 @@
     <string name="subtype_prefs_block">Ocultar estos sub-tipos de %1$s</string>
     <string name="subtype_prefs_boost_item">Priorizar vídeos de %1$s + %2$s (no oculta los demás)</string>
     <string name="subtype_prefs_block_item">Ocultar vídeos de %1$s + %2$s</string>
+
+    <!-- Freshtube: comentario en lenguaje natural en Inicio -->
+    <string name="feedback_natural">Dile a Freshtube qué recomendar…</string>
+    <string name="feedback_natural_desc">Escribe una frase y se analiza en el dispositivo. Usa palabras de categoría en chino o inglés. Ejemplo: 别推高尔夫集锦，多看足球教学.</string>
+    <string name="feedback_natural_hint">Ejemplo: 别推高尔夫集锦，多看足球教学</string>
+    <string name="feedback_natural_no_match">No se reconoció ninguna preferencia. Indica categoría y subtipo, p. ej. 屏蔽足球集锦.</string>
+    <string name="feedback_natural_no_rule">No hay reglas aplicables. Prueba: 别推高尔夫集锦，多看足球教学.</string>
+    <string name="feedback_natural_block">Ocultar</string>
+    <string name="feedback_natural_boost">Priorizar</string>
+    <string name="feedback_natural_item">%1$s %2$s + %3$s</string>
+    <string name="feedback_natural_item_desc">Se aplica solo si el título o canal contiene AMBOS %2$s y %3$s. Priorizar = peso suave (nunca oculta). Ocultar = se quita de Inicio.</string>
+    <string name="feedback_natural_preview">Reglas reconocidas (desmarca una para quitarla)</string>
+    <string name="feedback_natural_preview_title">Comentario aplicado a Inicio</string>
+    <string name="feedback_cloud_source">Fuente: %1$s</string>
+    <string name="feedback_cloud_source_ai">IA en la nube</string>
+    <string name="feedback_cloud_source_local">analisis local</string>
+    <string name="feedback_cloud_conflict_count">%1$d nota(s) de conflicto:</string>
+    <string name="feedback_cloud_pending_count">%1$d elemento(s) esperan tu confirmacion.</string>
+    <string name="feedback_cloud_config">Ajustes de comentarios en la nube</string>
+    <string name="feedback_cloud_config_desc">Opcional. Introduce la URL de tu Worker gratuito de Cloudflare para que la IA analice los comentarios y sincronice reglas entre dispositivos. Dejalo vacio para usar solo el analisis local.</string>
+    <string name="feedback_cloud_config_hint">https://freshtube-feedback.example.workers.dev</string>
+    <string name="feedback_cloud_sync_title">Codigo de sincronizacion (opcional)</string>
+    <string name="feedback_cloud_sync_desc">Usa el mismo codigo de 6 caracteres en los dispositivos que deben compartir reglas. Dejalo vacio para un ID anonimo propio de este dispositivo.</string>
+    <string name="feedback_cloud_sync_hint">6 caracteres, letras y numeros</string>
+    <string name="feedback_cloud_config_saved">Ajustes de nube guardados</string>
     <string name="subtype_tutorial">Tutorial</string>
     <string name="subtype_match">Partido</string>
     <string name="subtype_highlights">Resumen</string>

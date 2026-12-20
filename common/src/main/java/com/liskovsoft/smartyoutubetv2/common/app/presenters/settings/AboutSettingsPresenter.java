@@ -44,6 +44,8 @@ public class AboutSettingsPresenter extends BasePresenter<Void> {
 
         String country = LocaleUtility.getCurrentLocale(getContext()).getCountry();
 
+        appendFreshtubeChangelogButton(settingsPresenter);
+
         appendUpdateCheckButton(settingsPresenter);
 
         appendAutoUpdateSwitch(settingsPresenter);
@@ -90,6 +92,29 @@ public class AboutSettingsPresenter extends BasePresenter<Void> {
                 option -> AppUpdatePresenter.instance(getContext()).start(true));
 
         settingsPresenter.appendSingleButton(updateCheckOption);
+    }
+
+    private void appendFreshtubeChangelogButton(AppDialogPresenter settingsPresenter) {
+        OptionItem option = UiOptionItem.from(
+                FreshtubeChangelog.TITLE,
+                item -> showFreshtubeChangelog());
+        settingsPresenter.appendSingleButton(option);
+    }
+
+    private void showFreshtubeChangelog() {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        List<OptionItem> intro = new ArrayList<>();
+        intro.add(UiOptionItem.from(FreshtubeChangelog.INTRO));
+        dialog.appendStringsCategory("Freshtube", intro);
+
+        for (String[] group : FreshtubeChangelog.GROUPS) {
+            List<OptionItem> items = new ArrayList<>();
+            for (int i = 1; i < group.length; i++) {
+                items.add(UiOptionItem.from(group[i]));
+            }
+            dialog.appendStringsCategory(group[0], items);
+        }
+        dialog.showDialog(FreshtubeChangelog.TITLE);
     }
 
     private void appendUpdateChangelogButton(AppDialogPresenter settingsPresenter) {

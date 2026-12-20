@@ -13,6 +13,9 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.ATVBridgePre
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AmazonBridgePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AppUpdatePresenter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
     private final AppUpdateChecker mUpdateChecker;
 
@@ -33,6 +36,8 @@ public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
 
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        appendFreshtubeChangelogButton(settingsPresenter);
+
         appendAutoUpdateSwitch(settingsPresenter);
 
         appendUpdateCheckButton(settingsPresenter);
@@ -40,6 +45,29 @@ public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
         appendInstallBridge(settingsPresenter);
 
         settingsPresenter.showDialog(mainTitle);
+    }
+
+    private void appendFreshtubeChangelogButton(AppDialogPresenter settingsPresenter) {
+        OptionItem option = UiOptionItem.from(
+                FreshtubeChangelog.TITLE,
+                item -> showFreshtubeChangelog());
+        settingsPresenter.appendSingleButton(option);
+    }
+
+    private void showFreshtubeChangelog() {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        List<OptionItem> intro = new ArrayList<>();
+        intro.add(UiOptionItem.from(FreshtubeChangelog.INTRO));
+        dialog.appendStringsCategory("Freshtube", intro);
+
+        for (String[] group : FreshtubeChangelog.GROUPS) {
+            List<OptionItem> items = new ArrayList<>();
+            for (int i = 1; i < group.length; i++) {
+                items.add(UiOptionItem.from(group[i]));
+            }
+            dialog.appendStringsCategory(group[0], items);
+        }
+        dialog.showDialog(FreshtubeChangelog.TITLE);
     }
 
     private void appendAutoUpdateSwitch(AppDialogPresenter settingsPresenter) {

@@ -108,6 +108,17 @@ public class MouseInputMapperTest {
     }
 
     @Test
+    public void singleClickConfirmIsDeferredForFocusSettling() {
+        // v34.14: the OK for a LEFT click must be deferred (controller re-focuses
+        // at the click point before dispatching) so ONE click selects+confirms.
+        // A non-positive delay means the old "first click only selects" bug.
+        assertTrue(MouseInputMapper.CONFIRM_DELAY_MS > 0);
+        // Keep it responsive: must stay well under the long-press threshold.
+        assertTrue(MouseInputMapper.CONFIRM_DELAY_MS < MouseInputMapper.LONG_PRESS_TIMEOUT_MS);
+        assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false));
+    }
+
+    @Test
     public void fullRemoteReplacementMapping() {
         // The mouse is a complete remote substitute (except power on/off).
         assertEquals(Action.CONFIRM, MouseInputMapper.resolveClick(Button.LEFT, false)); // OK

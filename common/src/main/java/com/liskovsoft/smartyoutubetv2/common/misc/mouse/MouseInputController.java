@@ -47,6 +47,11 @@ import static com.liskovsoft.smartyoutubetv2.common.misc.mouse.MouseInputMapper.
  *   defer to native volume ONLY on the real playback screen.
  * - A physical click may arrive through two streams (button press/release in
  *   generic motion, and ACTION_DOWN/UP in touch); a dedupe window unifies them.
+ * - v34.14: a LEFT click defers the OK by CONFIRM_DELAY_MS and re-asserts focus
+ *   at the click point right before dispatching. focusAt() at press time starts
+ *   an async Leanback focus transition; an immediate DPAD_CENTER was consumed
+ *   mid-transition, so the first click only selected and a second click was
+ *   needed to confirm. The short delay + re-focus makes ONE click select+confirm.
  */
 public class MouseInputController {
     private static final String TAG = "MouseInputController";
@@ -60,11 +65,14 @@ public class MouseInputController {
     private final Rect mTmpRect = new Rect();
 
     private Runnable mLongPressRunnable;
+    private Runnable mConfirmRunnable;
     private Button mActiveButton;
     private boolean mPointerDownConsumed;
     private boolean mLongPressFired;
     private long mLastDownTimeMs;
     private long mLastWheelTimeMs;
+    private float mLastDownX;
+    private float mLastDownY;
 
     public MouseInputController(Activity activity) {
         mActivity = activity;
@@ -133,6 +141,7 @@ public class MouseInputController {
                 return true; // consume drag so it doesn't turn into a native click
             case MotionEvent.ACTION_CANCEL:
                 cancelLongPress();
+                cancelPendingConfirm();
                 mPointerDownConsumed = false;
                 return true;
             default:
@@ -151,9 +160,15 @@ public class MouseInputController {
         if (mPointerDownConsumed && mActiveButton == button && now - mLastDownTimeMs < CLICK_DEDUPE_MS) {
             return;
         }
+        // A pending confirm from a previous click is now stale — drop it so a
+        // new click can't be confirmed twice, and so a scroll/second click wins.
+        cancelPendingConfirm();
+
         mPointerDownConsumed = true;
         mActiveButton = button;
         mLastDownTimeMs = now;
+        mLastDownX = x;
+        mLastDownY = y;
         mLongPressFired = false;
 
         // Set focus at the instant of the press (not on every move): the card
@@ -175,7 +190,37 @@ public class MouseInputController {
             mLongPressFired = false; // long press already dispatched its action
             return;
         }
-        dispatchAction(MouseInputMapper.resolveClick(button, false));
+
+        Action action = MouseInputMapper.resolveClick(button, false);
+        if (action == Action.CONFIRM) {
+            // v34.14: defer OK so the focus transition started at press time can
+            // settle, then re-focus at the click point and dispatch. One click now
+            // selects AND confirms; no second click needed.
+            scheduleConfirm();
+        } else {
+            dispatchAction(action);
+        }
+    }
+
+    private void scheduleConfirm() {
+        cancelPendingConfirm();
+        final float x = mLastDownX;
+        final float y = mLastDownY;
+        mConfirmRunnable = () -> {
+            mConfirmRunnable = null;
+            // Re-assert focus at the exact click point. If the earlier focusAt()
+            // was still in flight, this makes sure OK lands on the right card.
+            focusAt(x, y);
+            dispatchKey(KeyEvent.KEYCODE_DPAD_CENTER);
+        };
+        mHandler.postDelayed(mConfirmRunnable, MouseInputMapper.CONFIRM_DELAY_MS);
+    }
+
+    private void cancelPendingConfirm() {
+        if (mConfirmRunnable != null) {
+            mHandler.removeCallbacks(mConfirmRunnable);
+            mConfirmRunnable = null;
+        }
     }
 
     private void startLongPress(Button button) {
@@ -202,6 +247,8 @@ public class MouseInputController {
         if (delta == 0) {
             return false; // dead zone: let native see it
         }
+        // Scrolling right after a click means the user is browsing, not confirming.
+        cancelPendingConfirm();
 
         // Defer to native wheel->volume ONLY on the real playback screen.
         // isPlaying() alone is a global singleton that stays true during

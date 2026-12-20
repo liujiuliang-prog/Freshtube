@@ -22,10 +22,21 @@ package com.liskovsoft.smartyoutubetv2.common.misc.mouse;
  * In v34.13 the wheel no longer dispatches DPAD_UP/DOWN (which moved the focus
  * highlight and dragged content along with it -> jitter). It now scrolls the
  * content container directly, one row per notch, with the cursor staying put.
+ * In v34.14 a LEFT click defers the OK by {@link #CONFIRM_DELAY_MS} and re-asserts
+ * focus at the click point, so ONE click selects and confirms. Previously the
+ * first click only selected: Leanback consumed the DPAD_CENTER while the focus
+ * transition triggered by focusAt() was still in flight.
  */
 public final class MouseInputMapper {
     /** Long-press threshold in milliseconds (Android TV convention). */
     public static final long LONG_PRESS_TIMEOUT_MS = 500L;
+
+    /**
+     * v34.14: delay before dispatching OK after a LEFT click. Gives Leanback a
+     * moment to settle the focus transition started at press time, so a single
+     * click both selects and confirms instead of needing a second click.
+     */
+    public static final long CONFIRM_DELAY_MS = 100L;
 
     public enum Button {
         LEFT, RIGHT, MIDDLE, WHEEL_UP, WHEEL_DOWN

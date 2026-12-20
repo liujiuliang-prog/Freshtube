@@ -127,6 +127,13 @@ public class MarqueeTextViewCompat extends TextView {
         mTextView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         mTextView.setEllipsize(TruncateAt.END);
 
+        // Keep the internal drawing TextView in lockstep with the outer view's
+        // text size. During XML inflation the style textSize is applied by the
+        // super constructor BEFORE mTextView exists, so the forwarding in
+        // setTextSize() never fires for it. Copy the resolved size explicitly
+        // (in PX) so static and scrolling labels always share one font size.
+        mTextView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getTextSize());
+
         super.setEllipsize(TruncateAt.END); // Important: disable marquee on the container view
 
         ViewUtil.fixApi28BrokenGridNavigation(this);
@@ -149,9 +156,12 @@ public class MarqueeTextViewCompat extends TextView {
     public void setTextSize(int unit, float size) {
         super.setTextSize(unit, size);
         // When executing the parent constructor, if AttributeSet contains textSize,
-        // setTextSize will be called first, and mTextView is not initialized yet
+        // setTextSize will be called first, and mTextView is not initialized yet.
+        // IMPORTANT: forward the same unit. Passing only `size` makes the internal
+        // drawing TextView interpret it as SP, so short (static) labels and long
+        // (scrolling) labels render with different font sizes in the same sidebar.
         if (mTextView != null) {
-            mTextView.setTextSize(size);
+            mTextView.setTextSize(unit, size);
             if (!isLayoutRequested()) {
                 requestLayout();
             }

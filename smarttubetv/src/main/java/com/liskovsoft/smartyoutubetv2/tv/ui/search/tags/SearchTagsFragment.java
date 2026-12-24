@@ -206,11 +206,17 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
 
     @Override
     protected void focusOnResults() {
+        // v34.15: while folding/unfolding the filter panel, don't yank focus to results.
+        if (isFoldInProgress()) {
+            return;
+        }
         if (mSearchData.isFocusOnResultsEnabled() && !TextUtils.isEmpty(mNewQuery)) {
             super.focusOnResults();
             if (getRowsSupportFragment() != null) {
-                // Move selection to the videos (second row)
-                getRowsSupportFragment().setSelectedPosition(findResultsIndex());
+                int resultsIndex = findResultsIndex();
+                if (resultsIndex >= 0) {
+                    getRowsSupportFragment().setSelectedPosition(resultsIndex);
+                }
             }
         }
     }
@@ -239,7 +245,12 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
     protected void onItemViewClicked(Object item) {
         if (item instanceof FilterOption) {
             FilterOption opt = (FilterOption) item;
-            if (!opt.isLabel) {
+            if (opt.isReset) {
+                resetFilterPanel();
+                mSearchPresenter.onResetAllFilters();
+            } else if (opt.isSummary) {
+                expandFilterPanel();
+            } else if (!opt.isLabel) {
                 updateFilterSelection(opt.dimension, opt.code);
                 mSearchPresenter.onFilterOptionSelected(opt.dimension, opt.code);
             }

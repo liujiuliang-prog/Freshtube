@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -58,6 +60,11 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     private ListRowPresenter mResultsPresenter;
     private TagPresenter mTagsPresenter;
     private SearchFilterPanel mFilterPanel;
+    // v34.15: collapsed summary bar vs expanded 6-row panel.
+    private boolean mFilterExpanded = true;
+    private boolean mFoldPending;
+    private boolean mFoldInProgress;
+    private final Handler mFoldHandler = new Handler(Looper.getMainLooper());
 
     private boolean mIsStopping;
     private SearchTagsProvider mSearchTagsProvider;
@@ -158,10 +165,17 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
     @Override
     protected int getPinnedTopRowCount() {
-        return SearchFilterState.DIM_COUNT; // keep search bar visible while using the 6 filter rows
+        // v34.15: keep search bar visible while using the filter area (6 rows expanded,
+        // 1 row collapsed); once focus enters results, the bar hides as in Leanback.
+        return filterRowCount();
     }
 
-    /** Freshtube v34.13: 6 flat filter rows sit directly under the search bar. */
+    /** Number of leading rows occupied by the filter area in the current fold state. */
+    private int filterRowCount() {
+        return mFilterExpanded ? SearchFilterState.DIM_COUNT : 1;
+    }
+
+    /** Freshtube v34.13/34.15: 6 flat filter rows (or 1 collapsed summary row) under the search bar. */
     private void attachFilterPanelRows() {
         if (mResultsAdapter == null) {
             return;
@@ -174,6 +188,101 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
                 mResultsAdapter.add(rows.get(i));
             }
         }
+        mFilterExpanded = true;
+    }
+
+    /**
+     * v34.15 fold state machine (C primary + A fallback):
+     * - Focus leaves the filter area into results/history -> collapse to 1 summary row.
+     * - The collapsed summary row stays focusable so the user can see current filters
+     *   and tap "↺ 重置全部"; tapping the summary capsule expands back to 6 rows.
+     *   (Auto-expanding on focus arrival would make the summary/reset chips untappable.)
+     * All adapter mutations are posted one frame later to avoid RecyclerView-in-layout
+     * exceptions, and folded behind {@link #mFoldInProgress} so
+     * {@code focusOnResults()} cannot yank focus back to results.
+     */
+    private void syncFoldState(int position) {
+        if (mResultsAdapter == null || mFoldPending || mFoldInProgress || position < 0) {
+            return;
+        }
+        if (mFilterExpanded && position >= filterRowCount()) {
+            scheduleSetExpanded(false);
+        }
+    }
+
+    private void scheduleSetExpanded(final boolean expand) {
+        if (expand == mFilterExpanded) {
+            return;
+        }
+        mFoldPending = true;
+        mFoldHandler.post(() -> {
+            mFoldPending = false;
+            mFoldInProgress = true;
+            try {
+                setFilterExpanded(expand);
+            } finally {
+                // Let the queued mResultsChangedCallback observe mFoldInProgress first.
+                mFoldHandler.post(() -> mFoldInProgress = false);
+            }
+        });
+    }
+
+    private void setFilterExpanded(boolean expand) {
+        if (mResultsAdapter == null || expand == mFilterExpanded) {
+            return;
+        }
+        if (expand) {
+            // 1 summary row -> 6 dimension rows; focus stays on index 0.
+            List<ListRow> rows = mFilterPanel.buildRows();
+            mResultsAdapter.replace(0, rows.get(0));
+            for (int i = 1; i < rows.size(); i++) {
+                mResultsAdapter.add(i, rows.get(i));
+            }
+            mFilterExpanded = true;
+        } else {
+            // 6 dimension rows -> 1 summary row; keep focus on the same result row.
+            int selected = getRowsSupportFragment() != null
+                    ? getRowsSupportFragment().getSelectedPosition() : SearchFilterState.DIM_COUNT;
+            int shift = SearchFilterState.DIM_COUNT - 1;
+            for (int i = SearchFilterState.DIM_COUNT - 1; i >= 1; i--) {
+                mResultsAdapter.removeItems(i, 1);
+            }
+            mFilterPanel.updateSummaryCapsule();
+            mResultsAdapter.replace(0, mFilterPanel.buildSummaryRow());
+            mFilterExpanded = false;
+            int newPos = Math.max(0, selected - shift);
+            if (getRowsSupportFragment() != null) {
+                getRowsSupportFragment().setSelectedPosition(newPos);
+            }
+        }
+    }
+
+    /** v34.15 A fallback: tapping the summary capsule expands the panel. */
+    protected void expandFilterPanel() {
+        scheduleSetExpanded(true);
+    }
+
+    /** v34.15: inline "reset all" button -> clear all 6 dimensions and refresh visible rows. */
+    protected void resetFilterPanel() {
+        if (mFilterPanel == null) {
+            return;
+        }
+        mFilterPanel.resetAll();
+        if (mResultsAdapter == null || mResultsAdapter.size() == 0) {
+            return;
+        }
+        if (mFilterExpanded) {
+            List<ListRow> rows = mFilterPanel.buildRows();
+            for (int i = 0; i < rows.size() && i < mResultsAdapter.size(); i++) {
+                mResultsAdapter.replace(i, rows.get(i));
+            }
+        } else {
+            mResultsAdapter.replace(0, mFilterPanel.buildSummaryRow());
+        }
+    }
+
+    protected boolean isFoldInProgress() {
+        return mFoldInProgress;
     }
 
     /** Update one dimension's selected chip in place, preserving focus. */
@@ -219,7 +328,12 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     @SuppressWarnings("deprecation")
     private void setupListenersAndPermissions() {
         setOnItemViewClickedListener((itemViewHolder, item, rowViewHolder, row) -> onItemViewClicked(item));
-        setOnItemViewSelectedListener((itemViewHolder, item, rowViewHolder, row) -> onItemViewSelected(item));
+        setOnItemViewSelectedListener((itemViewHolder, item, rowViewHolder, row) -> {
+            int position = getRowsSupportFragment() != null
+                    ? getRowsSupportFragment().getSelectedPosition() : -1;
+            syncFoldState(position);
+            onItemViewSelected(item);
+        });
 
         // All needed permissions acquired inside SearchBar component.
         // See: androidx.leanback.widget.SearchBar.startRecognition()

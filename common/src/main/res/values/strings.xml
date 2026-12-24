@@ -918,4 +918,8 @@
     <string name="filter_sort_date">Newest first</string>
     <string name="filter_sort_views">Most viewed</string>
     <string name="filter_sort_rating">Top rated</string>
+    <!-- Freshtube v34.15 collapsed summary bar -->
+    <string name="filter_summary_prefix">Filters:</string>
+    <string name="filter_summary_any">Filters: Any</string>
+    <string name="filter_summary_reset">↺ Reset all</string>
 </resources>

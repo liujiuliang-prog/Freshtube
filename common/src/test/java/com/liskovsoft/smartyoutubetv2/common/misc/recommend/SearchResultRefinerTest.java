@@ -478,6 +478,69 @@ public class SearchResultRefinerTest {
         assertEquals("pass", r.items.get(0).id);
     }
 
+    // ---------------- v34.15: quality soft preference + 4-min boundary ----------------
+
+    @Test
+    public void qualityPreference_4kBoostsWithoutDeleting() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.qualityPreference = 2; // prefer 4K
+        // All identical except 4K flag; stable sort keeps input order, then soft boost
+        // should float the 4K item up without removing any candidate.
+        SearchResultRefiner.Candidate a = c("a", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Candidate b = c("b", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Candidate c4k = c("c", "EUV光刻机解析", "", 2);
+        c4k.has4K = true;
+        SearchResultRefiner.Candidate d = c("d", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Candidate e = c("e", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(a, b, c4k, d, e), "EUV光刻机", NOW, cfg);
+        assertEquals(5, r.items.size());
+        assertEquals("c", r.items.get(0).id); // 4K floated to the top
+    }
+
+    @Test
+    public void qualityPreference_hdrBoostsWithoutDeleting() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.qualityPreference = 3; // prefer HDR
+        SearchResultRefiner.Candidate a = c("a", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Candidate b = c("b", "EUV光刻机解析", "", 2);
+        SearchResultRefiner.Candidate hdr = c("h", "EUV光刻机解析", "", 2);
+        hdr.hasHdr = true;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(a, b, hdr), "EUV光刻机", NOW, cfg);
+        assertEquals(3, r.items.size());
+        assertEquals("h", r.items.get(0).id);
+    }
+
+    @Test
+    public void detectQualitySignals_reads4kAndHdr() {
+        assertEquals(1, SearchResultRefiner.detectQualitySignals("4K 超清演示", "", ""));
+        assertEquals(2, SearchResultRefiner.detectQualitySignals("HDR 样片", "", ""));
+        assertEquals(3, SearchResultRefiner.detectQualitySignals("普通视频", "4K HDR", ""));
+        assertEquals(0, SearchResultRefiner.detectQualitySignals("普通视频", "", ""));
+    }
+
+    @Test
+    public void videoForm_boundaryAtFourMinutes() {
+        SearchResultRefiner.Config longCfg = new SearchResultRefiner.Config();
+        longCfg.videoForm = 1;
+        SearchResultRefiner.Candidate at4Min = c("4min", "EUV光刻机深度解析", "", 2);
+        at4Min.durationSec = 240; // exactly 4 min => long
+        SearchResultRefiner.Candidate under4Min = c("3min", "EUV光刻机快讯", "", 2);
+        under4Min.durationSec = 239; // <4 min => short
+        SearchResultRefiner.Result rLong = SearchResultRefiner.refine(
+                Arrays.asList(at4Min, under4Min), "EUV光刻机", NOW, longCfg);
+        assertEquals(1, rLong.items.size());
+        assertEquals("4min", rLong.items.get(0).id);
+
+        SearchResultRefiner.Config shortCfg = new SearchResultRefiner.Config();
+        shortCfg.videoForm = 2;
+        SearchResultRefiner.Result rShort = SearchResultRefiner.refine(
+                Arrays.asList(at4Min, under4Min), "EUV光刻机", NOW, shortCfg);
+        assertEquals(1, rShort.items.size());
+        assertEquals("3min", rShort.items.get(0).id);
+    }
+
     // ---------------- determinism / shared kernel ----------------
 
     @Test

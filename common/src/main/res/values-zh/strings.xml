@@ -914,4 +914,8 @@
     <string name="filter_sort_date">最新发布</string>
     <string name="filter_sort_views">最多观看</string>
     <string name="filter_sort_rating">评分最高</string>
+    <!-- Freshtube v34.15 collapsed summary bar -->
+    <string name="filter_summary_prefix">筛选:</string>
+    <string name="filter_summary_any">筛选: 不限</string>
+    <string name="filter_summary_reset">↺ 重置全部</string>
 </resources>

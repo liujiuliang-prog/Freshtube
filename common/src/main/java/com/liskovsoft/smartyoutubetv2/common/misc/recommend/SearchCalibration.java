@@ -439,6 +439,11 @@ public final class SearchCalibration {
                         c.productionDate = item.getProductionDate();
                         c.durationSec = item.getDurationMs() > 0 ? item.getDurationMs() / 1000L : 0L;
                         c.isShorts = item.isShorts();
+                        // v34.15: soft 4K/HDR signals from title/subtitle/badge (no hard delete).
+                        int quality = SearchResultRefiner.detectQualitySignals(
+                                item.getTitle(), extractDescription(item), item.getBadgeText());
+                        c.has4K = (quality & 1) != 0;
+                        c.hasHdr = (quality & 2) != 0;
                         c.subscriberCount = subscriberGateActive
                                 ? ChannelSubscriberResolver.get(item.getChannelId())
                                 : -1L;
@@ -538,6 +543,7 @@ public final class SearchCalibration {
         SearchData panel = SearchData.instance(context);
         cfg.minSubscriberCount = SearchFilterState.minSubscriberCount(panel.getFilterSubscriberTier());
         cfg.videoForm = SearchFilterState.videoForm(panel.getFilterType());
+        cfg.qualityPreference = SearchFilterState.qualityPreference(panel.getFilterFeature());
         cfg.maxPerAuthor = 3;
         // Banned-word list is intentionally configurable and empty by default;
         // who defines/maintains it is a compliance decision, never hardcoded here.

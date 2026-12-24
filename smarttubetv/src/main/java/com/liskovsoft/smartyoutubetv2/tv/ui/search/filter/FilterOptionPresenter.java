@@ -84,6 +84,8 @@ public class FilterOptionPresenter extends Presenter {
         } else {
             view.setFocusable(true);
             view.setPadding(mChipPaddingH, 0, mChipPaddingH, 0);
+            // v34.15: reset is a light inline button, slightly smaller than filter chips.
+            view.setTextSize(opt.isReset ? 18 : 22);
             applyStyle(view, opt, view.hasFocus());
         }
     }

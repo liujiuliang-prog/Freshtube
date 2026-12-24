@@ -241,6 +241,11 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         loadSearchResult();
     }
 
+    /** Freshtube v34.15: inline "reset all" -> re-run search with all defaults. */
+    public void onResetAllFilters() {
+        loadSearchResult();
+    }
+
     /**
      * FreshTube search calibration: one user input -> multiple native condition
      * queries (union) -> local verify & re-rank -> single display update.

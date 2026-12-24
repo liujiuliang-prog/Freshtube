@@ -45,13 +45,27 @@ public class SearchFilterStateTest {
                 SearchFilterState.DATE_WEEK,
                 SearchFilterState.DUR_OVER_20,
                 SearchFilterState.TYPE_CHANNEL,
-                SearchFilterState.FEAT_4K,
+                SearchFilterState.FEAT_LIVE,
                 SearchFilterState.SORT_VIEWS);
         assertEquals(SearchOptions.UPLOAD_DATE_THIS_WEEK
                 | SearchOptions.DURATION_OVER_20
                 | SearchOptions.TYPE_CHANNEL
-                | SearchOptions.FEATURE_4K
+                | SearchOptions.FEATURE_LIVE
                 | SearchOptions.SORT_BY_VIEW_COUNT, opts);
+    }
+
+    @Test
+    public void toNativeOptions_4kAndHdrAreNotHardFilters() {
+        assertEquals(0, SearchFilterState.toNativeOptions(0, 0, 0, SearchFilterState.FEAT_4K, 0));
+        assertEquals(0, SearchFilterState.toNativeOptions(0, 0, 0, SearchFilterState.FEAT_HDR, 0));
+    }
+
+    @Test
+    public void qualityPreference_only4kAndHdr() {
+        assertEquals(0, SearchFilterState.qualityPreference(SearchFilterState.FEAT_ANY));
+        assertEquals(0, SearchFilterState.qualityPreference(SearchFilterState.FEAT_LIVE));
+        assertEquals(SearchFilterState.FEAT_4K, SearchFilterState.qualityPreference(SearchFilterState.FEAT_4K));
+        assertEquals(SearchFilterState.FEAT_HDR, SearchFilterState.qualityPreference(SearchFilterState.FEAT_HDR));
     }
 
     @Test
@@ -102,13 +116,21 @@ public class SearchFilterStateTest {
                 SearchFilterState.DATE_WEEK,
                 SearchFilterState.DUR_4_20,
                 SearchFilterState.TYPE_LONG_VIDEO,
-                SearchFilterState.FEAT_4K);
+                SearchFilterState.FEAT_LIVE);
         assertEquals(Arrays.asList(
                 CalibrationSummary.Constraint.SUBSCRIBERS,
                 CalibrationSummary.Constraint.TIME_WINDOW,
                 CalibrationSummary.Constraint.DURATION,
                 CalibrationSummary.Constraint.LONG_VIDEO,
-                CalibrationSummary.Constraint.FEATURE_4K), c);
+                CalibrationSummary.Constraint.LIVE), c);
+    }
+
+    @Test
+    public void calibrationSummaryFromPanel_4kHdrAreNotHardConstraints() {
+        assertTrue(CalibrationSummary.activeConstraintsFromPanel(
+                0, 0, 0, 0, SearchFilterState.FEAT_4K).isEmpty());
+        assertTrue(CalibrationSummary.activeConstraintsFromPanel(
+                0, 0, 0, 0, SearchFilterState.FEAT_HDR).isEmpty());
     }
 
     @Test

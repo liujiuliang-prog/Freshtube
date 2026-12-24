@@ -101,6 +101,15 @@ public final class SearchFilterState {
         return 0;
     }
 
+    /**
+     * v34.15: soft quality preference derived from {@link #feature}.
+     * 0 = none, 2 = prefer 4K, 3 = prefer HDR. Boosts ranking only, never deletes.
+     * LIVE (1) remains a native hard filter and is not a quality preference.
+     */
+    public static int qualityPreference(int feature) {
+        return feature == FEAT_4K || feature == FEAT_HDR ? feature : 0;
+    }
+
     /** Map the flat panel selections to the native {@link SearchOptions} mask. */
     public static int toNativeOptions(int date, int duration, int type, int feature, int sort) {
         int opts = 0;
@@ -155,18 +164,12 @@ public final class SearchFilterState {
             default:
                 break;
         }
-        switch (feature) {
-            case FEAT_LIVE:
-                opts |= SearchOptions.FEATURE_LIVE;
-                break;
-            case FEAT_4K:
-                opts |= SearchOptions.FEATURE_4K;
-                break;
-            case FEAT_HDR:
-                opts |= SearchOptions.FEATURE_HDR;
-                break;
-            default:
-                break;
+        // v34.15: 4K/HDR are soft quality preferences (boost, never delete), so
+        // they must NOT be sent to YouTube as native sp hard filters - that would
+        // silently drop good videos that lack a 4K/HDR metadata tag. Only LIVE is
+        // a genuine hard content-type filter.
+        if (feature == FEAT_LIVE) {
+            opts |= SearchOptions.FEATURE_LIVE;
         }
         switch (sort) {
             case SORT_DATE:

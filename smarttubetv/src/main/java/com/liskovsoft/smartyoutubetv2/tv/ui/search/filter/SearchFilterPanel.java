@@ -30,6 +30,7 @@ public class SearchFilterPanel {
     private final ListRowPresenter mRowPresenter;
     private final FilterOptionPresenter mChipPresenter;
     private final ArrayObjectAdapter[] mRowAdapters = new ArrayObjectAdapter[SearchFilterState.DIM_COUNT];
+    private ArrayObjectAdapter mSummaryAdapter;
 
     public SearchFilterPanel(Context context) {
         mContext = context;
@@ -107,6 +108,139 @@ public class SearchFilterPanel {
         // No HeaderItem: the dimension label is the first (non-focusable) chip in
         // the row, keeping the 6 rows compact on a 10-foot screen.
         return new ListRow(adapter);
+    }
+
+    /**
+     * v34.15: the single collapsed summary row shown under the search bar once
+     * focus enters the result list. Contains one summary capsule (tapping it
+     * expands the 6 rows) plus a light "reset all" button.
+     */
+    public ListRow buildSummaryRow() {
+        if (mSummaryAdapter == null) {
+            mSummaryAdapter = new ArrayObjectAdapter(mChipPresenter);
+            mSummaryAdapter.add(FilterOption.summary(""));
+            mSummaryAdapter.add(FilterOption.reset(getString(R.string.filter_summary_reset)));
+        }
+        updateSummaryCapsule();
+        return new ListRow(mSummaryAdapter);
+    }
+
+    /** Refresh the summary capsule text in place (preserves focus). */
+    public void updateSummaryCapsule() {
+        if (mSummaryAdapter == null || mSummaryAdapter.size() < 1) {
+            return;
+        }
+        String text = summaryText();
+        Object first = mSummaryAdapter.get(0);
+        if (first instanceof FilterOption && !((FilterOption) first).label.equals(text)) {
+            mSummaryAdapter.replace(0, FilterOption.summary(text));
+        }
+    }
+
+    /**
+     * Human-readable summary of only the non-default selections, e.g.
+     * "筛选: 10万+ · 今天 · 4-20分钟 · HDR"; all defaults -> "筛选: 不限".
+     */
+    public String summaryText() {
+        SearchData data = SearchData.instance(mContext);
+        List<String> parts = new ArrayList<>();
+        switch (data.getFilterSubscriberTier()) {
+            case SearchFilterState.SUB_10K:
+                parts.add(getString(R.string.filter_sub_10k));
+                break;
+            case SearchFilterState.SUB_100K:
+                parts.add(getString(R.string.filter_sub_100k));
+                break;
+            default:
+                break;
+        }
+        switch (data.getFilterDate()) {
+            case SearchFilterState.DATE_HOUR:
+                parts.add(getString(R.string.filter_date_hour));
+                break;
+            case SearchFilterState.DATE_TODAY:
+                parts.add(getString(R.string.filter_date_today));
+                break;
+            case SearchFilterState.DATE_WEEK:
+                parts.add(getString(R.string.filter_date_week));
+                break;
+            case SearchFilterState.DATE_MONTH:
+                parts.add(getString(R.string.filter_date_month));
+                break;
+            case SearchFilterState.DATE_YEAR:
+                parts.add(getString(R.string.filter_date_year));
+                break;
+            default:
+                break;
+        }
+        switch (data.getFilterDuration()) {
+            case SearchFilterState.DUR_UNDER_4:
+                parts.add(getString(R.string.filter_dur_under_4));
+                break;
+            case SearchFilterState.DUR_4_20:
+                parts.add(getString(R.string.filter_dur_4_20));
+                break;
+            case SearchFilterState.DUR_OVER_20:
+                parts.add(getString(R.string.filter_dur_over_20));
+                break;
+            default:
+                break;
+        }
+        switch (data.getFilterType()) {
+            case SearchFilterState.TYPE_LONG_VIDEO:
+                parts.add(getString(R.string.filter_type_long_video));
+                break;
+            case SearchFilterState.TYPE_SHORT_VIDEO:
+                parts.add(getString(R.string.filter_type_short_video));
+                break;
+            case SearchFilterState.TYPE_CHANNEL:
+                parts.add(getString(R.string.filter_type_channel));
+                break;
+            case SearchFilterState.TYPE_PLAYLIST:
+                parts.add(getString(R.string.filter_type_playlist));
+                break;
+            case SearchFilterState.TYPE_MOVIE:
+                parts.add(getString(R.string.filter_type_movie));
+                break;
+            default:
+                break;
+        }
+        switch (data.getFilterFeature()) {
+            case SearchFilterState.FEAT_LIVE:
+                parts.add(getString(R.string.filter_feat_live));
+                break;
+            case SearchFilterState.FEAT_4K:
+                parts.add(getString(R.string.filter_feat_4k));
+                break;
+            case SearchFilterState.FEAT_HDR:
+                parts.add(getString(R.string.filter_feat_hdr));
+                break;
+            default:
+                break;
+        }
+        if (parts.isEmpty()) {
+            return getString(R.string.filter_summary_any);
+        }
+        StringBuilder sb = new StringBuilder(getString(R.string.filter_summary_prefix));
+        for (int i = 0; i < parts.size(); i++) {
+            sb.append(i == 0 ? " " : " · ").append(parts.get(i));
+        }
+        return sb.toString();
+    }
+
+    /** v34.15: reset all 6 dimensions back to default ("不限制"). */
+    public void resetAll() {
+        SearchData data = SearchData.instance(mContext);
+        data.setFilterSubscriberTier(SearchFilterState.SUB_ANY);
+        data.setFilterDate(SearchFilterState.DATE_ANY);
+        data.setFilterDuration(SearchFilterState.DUR_ANY);
+        data.setFilterType(SearchFilterState.TYPE_ANY);
+        data.setFilterFeature(SearchFilterState.FEAT_ANY);
+        data.setFilterSort(SearchFilterState.SORT_RELEVANCE);
+        for (int dim = 0; dim < mRowAdapters.length; dim++) {
+            updateSelection(dim, 0);
+        }
+        updateSummaryCapsule();
     }
 
     /** Update one dimension's selected chip in place, preserving focus. */

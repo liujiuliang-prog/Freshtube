@@ -89,7 +89,12 @@ public final class SearchResultRefiner {
         // the panel's "10K+ / 100K+" gate is enforced here as an exact AND filter.
         public long minSubscriberCount = 0;          // 0 = any; 10_000 / 100_000
         public int videoForm = 0;                    // 0 = any, 1 = long video, 2 = short video
-        public int maxShortVideoSec = 60;            // Shorts boundary when isShorts flag unavailable
+        // v34.15: aligned with the "under 4 min" duration bucket so the Type
+        // long/short boundary never conflicts with the Duration dimension.
+        public int maxShortVideoSec = 240;           // <4 min = short; >=4 min = long (when isShorts flag unavailable)
+        // v34.15: 4K/HDR downgraded to a soft quality preference (boost, never delete).
+        // 0 = none, 2 = prefer 4K, 3 = prefer HDR (matches SearchFilterState.FEAT_*).
+        public int qualityPreference = 0;
 
         // ---- Composable gate + priority ranking (null = legacy shared-kernel order) ----
         // Non-null activates the multi-dimensional sort that unlocks YouTube's
@@ -113,6 +118,8 @@ public final class SearchResultRefiner {
         public long durationSec;
         public long subscriberCount = -1;     // channel subscriber count, -1 = unknown (hidden/not enriched)
         public boolean isShorts;              // native Shorts marker
+        public boolean has4K;                 // quality signal (badge/text), used only for soft preference
+        public boolean hasHdr;
         public int nativeRank;                // 0-based position in the merged native pool
         public double keywordScore;           // computed by refine()
         // Multi-dimensional signals harvested from the parallel native queries.
@@ -267,16 +274,16 @@ public final class SearchResultRefiner {
                 return false;
             }
         }
-        // v34.13: long / short video form from the flat Type dimension.
-        // Shorts = native isShorts flag or duration <= maxShortVideoSec;
-        // long video = known duration above the Shorts boundary and not a Short.
+        // v34.15: long / short video form from the flat Type dimension, boundary
+        // aligned with the "under 4 min" duration bucket:
+        // short = native isShorts flag OR duration < 240s; long = duration >= 240s and not a Short.
         if (cfg.videoForm == 1) {
-            if (c.isShorts || (c.durationSec > 0 && c.durationSec <= cfg.maxShortVideoSec)) {
+            if (c.isShorts || (c.durationSec > 0 && c.durationSec < cfg.maxShortVideoSec)) {
                 return false;
             }
         } else if (cfg.videoForm == 2) {
             boolean shortByFlag = c.isShorts;
-            boolean shortByDuration = c.durationSec > 0 && c.durationSec <= cfg.maxShortVideoSec;
+            boolean shortByDuration = c.durationSec > 0 && c.durationSec < cfg.maxShortVideoSec;
             if (!shortByFlag && !shortByDuration) {
                 return false;
             }
@@ -516,7 +523,67 @@ public final class SearchResultRefiner {
         } else {
             rankSimple(kept, now, cfg, unknownTimeFactor(cfg, strength));
         }
+        // v34.15: 4K/HDR as a soft quality preference - buoy matching items a
+        // bounded number of slots without deleting or reordering everything.
+        applyQualityPreference(kept, cfg);
         return applyAuthorCap(kept, cfg.maxPerAuthor);
+    }
+
+    /**
+     * Gentle, deterministic soft boost: each candidate carrying the preferred
+     * quality signal floats up by at most {@code maxSlots} positions past
+     * non-matching candidates, preserving their relative order otherwise.
+     * Never removes a candidate (contrast with the Step 0 hard gates).
+     */
+    private static void applyQualityPreference(List<Candidate> kept, Config cfg) {
+        int pref = cfg.qualityPreference;
+        if (pref <= 0 || kept.size() < 2) {
+            return;
+        }
+        final int maxSlots = 4;
+        for (int i = 1; i < kept.size(); i++) {
+            Candidate c = kept.get(i);
+            if (!hasPreferredQuality(c, pref)) {
+                continue;
+            }
+            int target = i;
+            int moved = 0;
+            while (target > 0 && moved < maxSlots && !hasPreferredQuality(kept.get(target - 1), pref)) {
+                kept.set(target, kept.get(target - 1));
+                target--;
+                moved++;
+            }
+            kept.set(target, c);
+        }
+    }
+
+    private static boolean hasPreferredQuality(Candidate c, int pref) {
+        if (c == null) {
+            return false;
+        }
+        if (pref == 2) { // FEAT_4K
+            return c.has4K;
+        }
+        if (pref == 3) { // FEAT_HDR
+            return c.hasHdr;
+        }
+        return false;
+    }
+
+    /** Detect 4K/HDR signals from title, description and badge text; bit 1 = 4K, bit 2 = HDR. */
+    public static int detectQualitySignals(String title, String description, String badge) {
+        String t = title == null ? "" : title.toLowerCase(Locale.ROOT);
+        String d = description == null ? "" : description.toLowerCase(Locale.ROOT);
+        String b = badge == null ? "" : badge.toLowerCase(Locale.ROOT);
+        int mask = 0;
+        if (b.contains("4k") || t.contains("4k") || d.contains("4k")
+                || t.contains("2160p") || d.contains("2160p")) {
+            mask |= 1;
+        }
+        if (b.contains("hdr") || t.contains("hdr") || d.contains("hdr")) {
+            mask |= 2;
+        }
+        return mask;
     }
 
     private static double unknownTimeFactor(Config cfg, Strength strength) {

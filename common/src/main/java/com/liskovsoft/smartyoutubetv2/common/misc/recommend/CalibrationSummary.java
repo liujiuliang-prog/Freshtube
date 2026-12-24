@@ -81,12 +81,10 @@ public final class CalibrationSummary {
         } else if (type == SearchFilterState.TYPE_SHORT_VIDEO) {
             out.add(Constraint.SHORT_VIDEO);
         }
-        if (feature == SearchFilterState.FEAT_4K) {
-            out.add(Constraint.FEATURE_4K);
-        } else if (feature == SearchFilterState.FEAT_LIVE) {
+        // v34.15: 4K/HDR are soft quality preferences (boost, never delete), so
+        // they are NOT hard constraints. Only LIVE remains a hard content filter.
+        if (feature == SearchFilterState.FEAT_LIVE) {
             out.add(Constraint.LIVE);
-        } else if (feature == SearchFilterState.FEAT_HDR) {
-            out.add(Constraint.HDR);
         }
         return out;
     }

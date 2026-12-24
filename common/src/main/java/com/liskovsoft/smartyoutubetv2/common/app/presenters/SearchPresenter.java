@@ -23,6 +23,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGrou
 import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.CalibrationSummary;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchCalibration;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchIntents;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchRankProfile;
@@ -287,17 +288,32 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                                 if (calibrated.bannedQuery) {
                                     return;
                                 }
+                                List<String> constraintLabels = constraintLabels(userOptions);
+                                String joiner = getContext().getString(R.string.search_cal_joiner);
                                 if (calibrated.items.isEmpty()) {
                                     // Precision over padding: no candidate provably matched the
                                     // user's explicit filters. Stay honest instead of injecting
                                     // off-window / off-keyword items to avoid a blank list.
                                     Log.w(TAG, "Search '%s': no exact match under user constraints (intent=%s, conditions=%d)",
                                             searchText, intent, optionMatrix.length);
+                                    getView().showCalibrationSummary(CalibrationSummary.emptyLine(
+                                            getContext().getString(R.string.search_cal_no_exact_match),
+                                            calibrated.rawCount, constraintLabels, joiner));
                                     return;
                                 }
                                 if (calibrated.anchor == null) {
                                     return;
                                 }
+
+                                String conditionsLabel = String.format(
+                                        getContext().getString(R.string.search_cal_conditions),
+                                        optionMatrix.length);
+                                getView().showCalibrationSummary(CalibrationSummary.oneLine(
+                                        conditionsLabel, calibrated.rawCount, calibrated.items.size(),
+                                        strengthLabel(calibrated.appliedStrength),
+                                        SearchRankProfile.describe(profile),
+                                        System.currentTimeMillis() - startedAt,
+                                        constraintLabels, joiner));
 
                                 VideoGroup group = VideoGroup.from(calibrated.anchor, calibrated.items);
                                 startPlayFirstVideo(group);
@@ -681,5 +697,42 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         if (searchText != null && !searchText.isEmpty()) {
             loadSearchResult(searchText);
         }
+    }
+
+    private List<String> constraintLabels(int userOptions) {
+        List<String> labels = new ArrayList<>();
+        for (CalibrationSummary.Constraint c : CalibrationSummary.activeConstraints(userOptions)) {
+            int res;
+            switch (c) {
+                case TIME_WINDOW:
+                    res = R.string.search_cal_constraint_time;
+                    break;
+                case DURATION:
+                    res = R.string.search_cal_constraint_duration;
+                    break;
+                case FEATURE_4K:
+                    res = R.string.search_cal_constraint_4k;
+                    break;
+                case LIVE:
+                    res = R.string.search_cal_constraint_live;
+                    break;
+                case HDR:
+                default:
+                    res = R.string.search_cal_constraint_hdr;
+                    break;
+            }
+            labels.add(getContext().getString(res));
+        }
+        return labels;
+    }
+
+    private String strengthLabel(SearchResultRefiner.Strength strength) {
+        if (strength == SearchResultRefiner.Strength.STRICT) {
+            return getContext().getString(R.string.search_calibration_strict);
+        }
+        if (strength == SearchResultRefiner.Strength.RANK_ONLY) {
+            return getContext().getString(R.string.search_calibration_rank_only);
+        }
+        return getContext().getString(R.string.search_calibration_standard);
     }
 }

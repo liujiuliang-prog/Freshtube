@@ -863,4 +863,12 @@
     <string name="search_rank_quality">Quality first (relevance + rating gate)</string>
     <string name="search_rank_popular">Popular first (relevance + views gate)</string>
     <string name="search_rank_fresh">Fresh first (new + relevance gate)</string>
+    <string name="search_cal_joiner"> · </string>
+    <string name="search_cal_conditions">%d queries</string>
+    <string name="search_cal_no_exact_match">No exact match under your filters (not relaxed)</string>
+    <string name="search_cal_constraint_time">time window</string>
+    <string name="search_cal_constraint_duration">duration</string>
+    <string name="search_cal_constraint_4k">4K</string>
+    <string name="search_cal_constraint_live">Live</string>
+    <string name="search_cal_constraint_hdr">HDR</string>
 </resources>

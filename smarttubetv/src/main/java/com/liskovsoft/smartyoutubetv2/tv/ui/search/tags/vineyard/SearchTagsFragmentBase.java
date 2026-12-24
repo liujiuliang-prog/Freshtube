@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 import androidx.leanback.app.RowsSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
@@ -119,6 +120,15 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         } else {
             mProgressBarManager.hide();
         }
+    }
+
+    /** Freshtube: one-line calibration transparency, non-intrusive (no focus change). */
+    @Override
+    public void showCalibrationSummary(String summary) {
+        if (summary == null || summary.isEmpty() || getContext() == null) {
+            return;
+        }
+        Toast.makeText(getContext(), summary, Toast.LENGTH_LONG).show();
     }
 
     protected abstract void onItemViewSelected(Object item);

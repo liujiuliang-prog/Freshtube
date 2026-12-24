@@ -859,4 +859,12 @@
     <string name="search_rank_quality">口碑优先（相关门槛 + 评价优先）</string>
     <string name="search_rank_popular">热门优先（相关门槛 + 观看优先）</string>
     <string name="search_rank_fresh">最新优先（时间门槛 + 相关优先）</string>
+    <string name="search_cal_joiner"> · </string>
+    <string name="search_cal_conditions">%d 路并发</string>
+    <string name="search_cal_no_exact_match">精确条件下无匹配（未放宽）</string>
+    <string name="search_cal_constraint_time">时间窗</string>
+    <string name="search_cal_constraint_duration">时长</string>
+    <string name="search_cal_constraint_4k">4K</string>
+    <string name="search_cal_constraint_live">直播</string>
+    <string name="search_cal_constraint_hdr">HDR</string>
 </resources>

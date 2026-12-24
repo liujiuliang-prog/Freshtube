@@ -15,4 +15,6 @@ public interface SearchView {
     String getSearchText();
     void startVoiceRecognition();
     void finishReally();
+    /** Freshtube: show a one-line transparency summary of the calibration pass. */
+    void showCalibrationSummary(String summary);
 }

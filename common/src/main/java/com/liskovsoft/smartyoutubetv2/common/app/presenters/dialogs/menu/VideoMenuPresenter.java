@@ -107,6 +107,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         int ACTION_ADD_TO_QUEUE = 5;
         int ACTION_PLAY_NEXT = 6;
         int ACTION_REMOVE_AUTHOR = 7;
+        int ACTION_RECALIBRATE = 8; // Freshtube: re-run search calibration after local preference changes
         void onItemAction(Video videoItem, int action);
     }
 
@@ -353,11 +354,17 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     private void appendNotInterestedButton() {
-        if (mVideo == null || mVideo.mediaItem == null || (mVideo.mediaItem.getFeedbackToken() == null && mVideo.mediaItem.getFeedbackEndpoint() == null)) {
+        if (mVideo == null) {
+            return;
+        }
+        boolean isSearch = mVideo.belongsToSearch();
+        // Search results may carry no YouTube feedback token; our search feedback is
+        // local-only (persisted to BlockedVideoData), so don't require a token there.
+        if (!isSearch && (mVideo.mediaItem == null || (mVideo.mediaItem.getFeedbackToken() == null && mVideo.mediaItem.getFeedbackEndpoint() == null))) {
             return;
         }
 
-        if ((!mVideo.belongsToHome() && !mVideo.belongsToShorts()) || !mIsNotInterestedButtonEnabled) {
+        if ((!mVideo.belongsToHome() && !mVideo.belongsToShorts() && !isSearch) || !mIsNotInterestedButtonEnabled) {
             return;
         }
 
@@ -365,6 +372,19 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.not_interested), optionItem -> {
+                    if (isSearch) {
+                        // Freshtube: negative feedback loop for search. Hide just this video
+                        // in the shared BlockedVideoData table (consumed by both
+                        // SearchCalibration and HomeFeedFilter), then remove it immediately.
+                        // We intentionally do NOT call YouTube server-side feedback or add a
+                        // channel-wide topic block here — "not interested" on a search hit
+                        // means "hide this result", not "block the whole author".
+                        if (!Helpers.allNulls(mVideo.videoId)) {
+                            BlockedVideoData.instance(getContext()).add(mVideo.videoId);
+                        }
+                        removeSuggestedItemFromFeed();
+                        return;
+                    }
                     // SmartTube-JL: auto-decide by watch state —
                     // already watched (finished or quickly skipped) => mark as watched & remove
                     // from the feed WITHOUT adding a filter word (watching is not disliking);
@@ -401,7 +421,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         if (mVideo == null || mVideo.mediaItem == null) {
             return;
         }
-        if (!mVideo.belongsToHome() || !mIsNotInterestedButtonEnabled) {
+        if ((!mVideo.belongsToHome() && !mVideo.belongsToSearch()) || !mIsNotInterestedButtonEnabled) {
             return;
         }
         String title = mVideo.getTitle();
@@ -482,7 +502,16 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         mDialogPresenter.showDialog(
                 getContext().getString(R.string.subtype_prefs_title, scope),
-                () -> BrowsePresenter.instance(getContext()).refresh());
+                () -> {
+                    // Freshtube: subtype rules are shared by HomeFeedFilter and
+                    // SearchCalibration. On search, ask the presenter to re-calibrate
+                    // the current results so new BLOCK/BOOST rules take effect at once.
+                    if (mVideo != null && mVideo.belongsToSearch() && mCallback != null) {
+                        mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_RECALIBRATE);
+                    } else {
+                        BrowsePresenter.instance(getContext()).refresh();
+                    }
+                });
     }
 
     /** Localized display name for a preset sub-type label; falls back to English. */
@@ -772,10 +801,17 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                     }
 
                     if (mCallback != null) {
-                        mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_REMOVE);
+                        // Freshtube: on search, a channel block should immediately clear
+                        // every video by that author from the current result list too.
+                        int action = mVideo.belongsToSearch()
+                                ? VideoMenuCallback.ACTION_REMOVE_AUTHOR
+                                : VideoMenuCallback.ACTION_REMOVE;
+                        mCallback.onItemAction(mVideo, action);
                     }
                     mDialogPresenter.closeDialog();
-                    showHideBlockedChannelsSection(blockedChannelData);
+                    if (mVideo == null || !mVideo.belongsToSearch()) {
+                        showHideBlockedChannelsSection(blockedChannelData);
+                    }
                 }));
     }
 

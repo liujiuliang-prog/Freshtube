@@ -24,6 +24,12 @@ public class SearchData {
     private boolean mIsPopularSearchesDisabled;
     private boolean mIsKeyboardFixEnabled;
     private boolean mIsTypingCorrectionDisabled;
+    // FreshTube search calibration (indices 12-16)
+    private boolean mIsCalibrationEnabled;
+    private int mCalibrationStrength; // 0=RANK_ONLY, 1=STANDARD, 2=STRICT
+    private boolean mIsMultiConditionEnabled;
+    private int mSearchIntent; // 0=BALANCED, 1=LATEST_RELIABLE, 2=DIVERSE_VIEWS, 3=ALL_VERSIONS
+    private int mSearchRankProfile; // 0=BALANCED, 1=QUALITY_FIRST, 2=POPULAR, 3=FRESH_FIRST, 4=CUSTOM
 
     private SearchData(Context context) {
         mAppPrefs = AppPrefs.instance(context);
@@ -145,6 +151,51 @@ public class SearchData {
         persistData();
     }
 
+    public boolean isCalibrationEnabled() {
+        return mIsCalibrationEnabled;
+    }
+
+    public void setCalibrationEnabled(boolean enabled) {
+        mIsCalibrationEnabled = enabled;
+        persistData();
+    }
+
+    public int getCalibrationStrength() {
+        return mCalibrationStrength;
+    }
+
+    public void setCalibrationStrength(int strength) {
+        mCalibrationStrength = strength;
+        persistData();
+    }
+
+    public boolean isMultiConditionEnabled() {
+        return mIsMultiConditionEnabled;
+    }
+
+    public void setMultiConditionEnabled(boolean enabled) {
+        mIsMultiConditionEnabled = enabled;
+        persistData();
+    }
+
+    public int getSearchIntent() {
+        return mSearchIntent;
+    }
+
+    public void setSearchIntent(int intent) {
+        mSearchIntent = intent;
+        persistData();
+    }
+
+    public int getSearchRankProfile() {
+        return mSearchRankProfile;
+    }
+
+    public void setSearchRankProfile(int profile) {
+        mSearchRankProfile = profile;
+        persistData();
+    }
+
     private void restoreData() {
         String data = mAppPrefs.getData(SEARCH_DATA);
 
@@ -165,6 +216,12 @@ public class SearchData {
         mIsPopularSearchesDisabled = Helpers.parseBoolean(split, 9, false);
         mIsKeyboardFixEnabled = Helpers.parseBoolean(split, 10, false);
         mIsTypingCorrectionDisabled = Helpers.parseBoolean(split, 11, false);
+        // FreshTube search calibration: on by default, STANDARD strength, multi-condition on
+        mIsCalibrationEnabled = Helpers.parseBoolean(split, 12, true);
+        mCalibrationStrength = Helpers.parseInt(split, 13, 1);
+        mIsMultiConditionEnabled = Helpers.parseBoolean(split, 14, true);
+        mSearchIntent = Helpers.parseInt(split, 15, 0);
+        mSearchRankProfile = Helpers.parseInt(split, 16, 0);
     }
 
     private void persistData() {
@@ -172,6 +229,8 @@ public class SearchData {
                 Helpers.mergeData(mIsInstantVoiceSearchEnabled, mSearchOptions, mIsFocusOnResultsEnabled,
                         mIsKeyboardAutoShowEnabled, mIsTempBackgroundModeEnabled, null, mSpeechRecognizerType,
                         mIsTrendingSearchesEnabled, mIsSearchHistoryDisabled, mIsPopularSearchesDisabled,
-                        mIsKeyboardFixEnabled, mIsTypingCorrectionDisabled));
+                        mIsKeyboardFixEnabled, mIsTypingCorrectionDisabled,
+                        mIsCalibrationEnabled, mCalibrationStrength, mIsMultiConditionEnabled,
+                        mSearchIntent, mSearchRankProfile));
     }
 }

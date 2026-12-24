@@ -269,9 +269,32 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
     private void searchTaggedPosts(String query) {
         mSearchTagsAdapter.setTag(query);
-        mResultsAdapter.clear();
+        // Freshtube v34.14: never clear the 6 filter rows here. v34.13 called
+        // mResultsAdapter.clear(), which wiped the panel on every keystroke and
+        // left only the history row under the search bar.
+        clearNonFilterRows();
         mSearchTagsAdapter.clear();
         performTagSearch(mSearchTagsAdapter);
+    }
+
+    /** Remove every row except the always-visible 6 filter panel rows. */
+    private void clearNonFilterRows() {
+        if (mResultsAdapter == null) {
+            return;
+        }
+        for (int i = mResultsAdapter.size() - 1; i >= 0; i--) {
+            if (!isFilterPanelRow(mResultsAdapter.get(i))) {
+                mResultsAdapter.removeItems(i, 1);
+            }
+        }
+    }
+
+    private boolean isFilterPanelRow(Object row) {
+        if (!(row instanceof ListRow) || !(((ListRow) row).getAdapter() instanceof ArrayObjectAdapter)) {
+            return false;
+        }
+        ObjectAdapter a = ((ListRow) row).getAdapter();
+        return a.size() > 0 && a.get(0) instanceof FilterOption;
     }
 
     private void performTagSearch(TagAdapter adapter) {

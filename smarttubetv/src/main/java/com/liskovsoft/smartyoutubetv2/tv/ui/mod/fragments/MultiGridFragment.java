@@ -2,13 +2,17 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.mod.fragments;
 
 import android.os.Bundle;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.app.BrowseSupportFragment;
+import androidx.leanback.widget.BaseGridView;
 import androidx.leanback.transition.TransitionHelper;
 import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ObjectAdapter;
@@ -306,6 +310,11 @@ public class MultiGridFragment extends Fragment implements BrowseSupportFragment
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         HorizontalGridView gridDock = (HorizontalGridView) view.findViewById(R.id.browse_grid_dock);
+        // Freshtube v34.14: on touchscreens, a horizontal swipe over the content
+        // horizontally scrolls this HorizontalGridView, sliding the whole video page
+        // out of view and leaving a blank gap. Block touch-originated horizontal drags
+        // only. D-pad and mouse (including the wheel row-scroll) are untouched.
+        installTouchSwipeGuard(gridDock);
         gridDock.setAdapter(new MultiGridAdapter());
         gridDock.setOnChildSelectedListener(new OnChildSelectedListener() {
             @Override
@@ -405,6 +414,48 @@ public class MultiGridFragment extends Fragment implements BrowseSupportFragment
     void setEntranceTransitionState(boolean afterTransition) {
         mGridPresenter1.setEntranceTransitionState(mGridViewHolder1, afterTransition);
         mGridPresenter1.setEntranceTransitionState(mGridViewHolder2, afterTransition);
+    }
+
+    /** Freshtube v34.14: block touchscreen horizontal swipes that slide the video page away. */
+    private void installTouchSwipeGuard(HorizontalGridView gridDock) {
+        final int touchSlop = ViewConfiguration.get(gridDock.getContext()).getScaledTouchSlop();
+        gridDock.setOnTouchInterceptListener(new BaseGridView.OnTouchInterceptListener() {
+            private float mDownX;
+            private float mDownY;
+            private boolean mHorizontalSwipe;
+
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent event) {
+                int source = event.getSource();
+                // Only touchscreen; never mouse (wheel row-scroll) or D-pad (key events).
+                if ((source & InputDevice.SOURCE_TOUCHSCREEN) == 0
+                        || (source & InputDevice.SOURCE_MOUSE) != 0) {
+                    return false;
+                }
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        mDownX = event.getX();
+                        mDownY = event.getY();
+                        mHorizontalSwipe = false;
+                        return false; // let taps pass through to the child grid
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = event.getX() - mDownX;
+                        float dy = event.getY() - mDownY;
+                        if (!mHorizontalSwipe && Math.abs(dx) > touchSlop
+                                && Math.abs(dx) > Math.abs(dy)) {
+                            mHorizontalSwipe = true;
+                        }
+                        return mHorizontalSwipe; // consume horizontal drags only
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        boolean wasSwipe = mHorizontalSwipe;
+                        mHorizontalSwipe = false;
+                        return wasSwipe;
+                    default:
+                        return false;
+                }
+            }
+        });
     }
 
     class MultiGridAdapter extends Adapter<ViewHolder> {

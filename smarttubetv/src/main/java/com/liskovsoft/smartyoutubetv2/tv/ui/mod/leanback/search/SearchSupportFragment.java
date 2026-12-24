@@ -393,14 +393,16 @@ public class SearchSupportFragment extends Fragment {
         });
         mSearchOrbView.setOnOrbClickedListener(v -> submitQuery(getSearchBarText()));
 
-        // MOD: search settings button
+        // Freshtube v34.16: the 6 filter dimensions now live in the always-visible
+        // panel under the search bar, so the search-page gear has no user-facing
+        // settings left. Hide it (not focusable) to shorten the D-pad path and
+        // avoid an empty "advanced" dialog. Channel page uses the same layout but
+        // binds its own gear in ChannelHeaderPresenter, so it is unaffected here.
         mSearchSettingsOrbView = mSearchBar.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.search_settings_orb);
-        mSearchSettingsOrbView.setOnFocusChangeListener((v, focused) -> {
-            if (focused) {
-                Helpers.hideKeyboard(getContext(), v);
-            }
-        });
-        mSearchSettingsOrbView.setOnOrbClickedListener(v -> onSearchSettingsClicked());
+        if (mSearchSettingsOrbView != null) {
+            mSearchSettingsOrbView.setVisibility(View.GONE);
+            mSearchSettingsOrbView.setFocusable(false);
+        }
 
         mSpeechOrbView = mSearchBar.findViewById(R.id.lb_search_bar_speech_orb);
         OnFocusChangeListener previousListener = mSpeechOrbView.getOnFocusChangeListener();

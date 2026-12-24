@@ -30,13 +30,14 @@ public class SearchData {
     private boolean mIsMultiConditionEnabled;
     private int mSearchIntent; // 0=BALANCED, 1=LATEST_RELIABLE, 2=DIVERSE_VIEWS, 3=ALL_VERSIONS
     private int mSearchRankProfile; // 0=BALANCED, 1=QUALITY_FIRST, 2=POPULAR, 3=FRESH_FIRST, 4=CUSTOM
-    // Freshtube v34.13 visual filter panel (indices 17-22), flat 6 dimensions
+    // Freshtube v34.13/34.17 visual filter panel (indices 17-23), flat 7 dimensions
     private int mFilterSubscriberTier; // 0=any, 1=10K+, 2=100K+
     private int mFilterDate;           // SearchFilterState.DATE_*
     private int mFilterDuration;       // SearchFilterState.DUR_*
     private int mFilterType;           // SearchFilterState.TYPE_*
     private int mFilterFeature;        // SearchFilterState.FEAT_*
-    private int mFilterSort;           // SearchFilterState.SORT_*
+    private int mFilterSort;           // SearchFilterState.SORT_* (5 objective modes)
+    private int mFilterRelevance;      // SearchFilterState.REL_* (default = medium)
 
     private SearchData(Context context) {
         mAppPrefs = AppPrefs.instance(context);
@@ -257,6 +258,15 @@ public class SearchData {
         persistData();
     }
 
+    public int getFilterRelevance() {
+        return mFilterRelevance;
+    }
+
+    public void setFilterRelevance(int value) {
+        mFilterRelevance = value;
+        persistData();
+    }
+
     private void restoreData() {
         String data = mAppPrefs.getData(SEARCH_DATA);
 
@@ -283,13 +293,14 @@ public class SearchData {
         mIsMultiConditionEnabled = Helpers.parseBoolean(split, 14, true);
         mSearchIntent = Helpers.parseInt(split, 15, 0);
         mSearchRankProfile = Helpers.parseInt(split, 16, 0);
-        // v34.13 flat 6-dimension panel: default all "any"
+        // v34.13/34.17 flat 7-dimension panel: default "any", composite sort, medium relevance
         mFilterSubscriberTier = Helpers.parseInt(split, 17, 0);
         mFilterDate = Helpers.parseInt(split, 18, 0);
         mFilterDuration = Helpers.parseInt(split, 19, 0);
         mFilterType = Helpers.parseInt(split, 20, 0);
         mFilterFeature = Helpers.parseInt(split, 21, 0);
         mFilterSort = Helpers.parseInt(split, 22, 0);
+        mFilterRelevance = Helpers.parseInt(split, 23, 1);
     }
 
     private void persistData() {
@@ -301,6 +312,6 @@ public class SearchData {
                         mIsCalibrationEnabled, mCalibrationStrength, mIsMultiConditionEnabled,
                         mSearchIntent, mSearchRankProfile,
                         mFilterSubscriberTier, mFilterDate, mFilterDuration,
-                        mFilterType, mFilterFeature, mFilterSort));
+                        mFilterType, mFilterFeature, mFilterSort, mFilterRelevance));
     }
 }

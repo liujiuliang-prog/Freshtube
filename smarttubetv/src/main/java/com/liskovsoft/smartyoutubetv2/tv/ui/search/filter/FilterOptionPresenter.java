@@ -84,8 +84,8 @@ public class FilterOptionPresenter extends Presenter {
         } else {
             view.setFocusable(true);
             view.setPadding(mChipPaddingH, 0, mChipPaddingH, 0);
-            // v34.15: reset is a light inline button, slightly smaller than filter chips.
-            view.setTextSize(opt.isReset ? 18 : 22);
+            // v34.15/34.17: summary info pills and reset are lighter/smaller than filter chips.
+            view.setTextSize(opt.isReset || opt.isSummary ? 18 : 22);
             applyStyle(view, opt, view.hasFocus());
         }
     }
@@ -94,15 +94,18 @@ public class FilterOptionPresenter extends Presenter {
         if (opt.isLabel) {
             return;
         }
-        int bg = focused ? mFocusedBg : (opt.selected ? mSelectedBg : mNormalBg);
-        int fg = focused ? mFocusedText : (opt.selected ? mSelectedText : mNormalText);
+        // v34.17: the 7 collapsed summary chips are neutral info pills (never
+        // rendered as "selected" white), so the collapsed bar stays light.
+        boolean selectedLook = opt.selected && !opt.isSummary;
+        int bg = focused ? mFocusedBg : (selectedLook ? mSelectedBg : mNormalBg);
+        int fg = focused ? mFocusedText : (selectedLook ? mSelectedText : mNormalText);
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setCornerRadius(mCornerRadius);
         drawable.setColor(bg);
         view.setBackground(drawable);
         view.setTextColor(fg);
-        view.setTypeface(null, opt.selected || focused ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        view.setTypeface(null, selectedLook || focused ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 
     @Override

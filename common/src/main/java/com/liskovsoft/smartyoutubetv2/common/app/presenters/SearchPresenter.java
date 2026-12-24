@@ -232,6 +232,9 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
             case SearchFilterState.DIM_FEATURE:
                 data.setFilterFeature(code);
                 break;
+            case SearchFilterState.DIM_RELEVANCE:
+                data.setFilterRelevance(code);
+                break;
             case SearchFilterState.DIM_SORT:
                 data.setFilterSort(code);
                 break;

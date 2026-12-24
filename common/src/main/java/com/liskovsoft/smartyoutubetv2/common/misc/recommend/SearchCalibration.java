@@ -380,13 +380,17 @@ public final class SearchCalibration {
                     getStrength(context), false, 0);
         }
 
-        // v34.13: when the creator subscriber gate is active, enrich distinct channel
-        // subscriber counts once (bounded concurrency + cache). Zero extra requests
-        // when the tier is "any".
+        // v34.13/34.17: enrich distinct channel subscriber counts once (bounded
+        // concurrency + cache) when the creator gate OR an objective sort mode needs
+        // them. Zero extra requests when neither is active.
         SearchData panelData = SearchData.instance(context);
         boolean subscriberGateActive = SearchFilterState.minSubscriberCount(
                 panelData.getFilterSubscriberTier()) > 0;
-        if (subscriberGateActive) {
+        SearchSortEngine.SortMode activeSort = SearchFilterState.sortModeFor(panelData.getFilterSort());
+        boolean sortNeedsSubscribers = activeSort == SearchSortEngine.SortMode.SUBSCRIBERS
+                || activeSort == SearchSortEngine.SortMode.COMPOSITE
+                || activeSort == SearchSortEngine.SortMode.DATE;
+        if (subscriberGateActive || sortNeedsSubscribers) {
             List<MediaItem> allItems = new ArrayList<>();
             for (TaggedGroup t : tagged) {
                 if (t == null || t.groups == null) {
@@ -444,7 +448,7 @@ public final class SearchCalibration {
                                 item.getTitle(), extractDescription(item), item.getBadgeText());
                         c.has4K = (quality & 1) != 0;
                         c.hasHdr = (quality & 2) != 0;
-                        c.subscriberCount = subscriberGateActive
+                        c.subscriberCount = (subscriberGateActive || sortNeedsSubscribers)
                                 ? ChannelSubscriberResolver.get(item.getChannelId())
                                 : -1L;
                         c.nativeRank = rank;
@@ -539,11 +543,16 @@ public final class SearchCalibration {
         int[] duration = durationWindowSec(userOptions);
         cfg.minDurationSec = duration[0];
         cfg.maxDurationSec = duration[1];
-        // v34.13 flat 6-dimension panel hard gates (local, never relaxed)
+        // v34.13/34.17 flat 7-dimension panel hard gates (local, never relaxed)
         SearchData panel = SearchData.instance(context);
         cfg.minSubscriberCount = SearchFilterState.minSubscriberCount(panel.getFilterSubscriberTier());
         cfg.videoForm = SearchFilterState.videoForm(panel.getFilterType());
         cfg.qualityPreference = SearchFilterState.qualityPreference(panel.getFilterFeature());
+        // v34.17: explicit relevance gate (strict/medium/loose) + 5 objective sort modes.
+        cfg.relevanceLevel = panel.getFilterRelevance();
+        cfg.minKeywordHard = SearchFilterState.minKeywordHardForRelevance(cfg.relevanceLevel);
+        cfg.sortMode = SearchFilterState.sortModeFor(panel.getFilterSort());
+        cfg.sortTimeWindow = SearchFilterState.sortTimeWindowFor(panel.getFilterDate());
         cfg.maxPerAuthor = 3;
         // Banned-word list is intentionally configurable and empty by default;
         // who defines/maintains it is a compliance decision, never hardcoded here.

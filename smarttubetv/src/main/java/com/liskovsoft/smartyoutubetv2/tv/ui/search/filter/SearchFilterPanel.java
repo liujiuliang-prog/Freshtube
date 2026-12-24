@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Freshtube v34.13: the flat, always-visible 6-dimension filter panel placed
+ * Freshtube v34.17: the flat, always-visible 7-dimension filter panel placed
  * directly under the search bar.
  *
  * <p>Each dimension is ONE horizontal row, no nesting: a bold non-focusable
@@ -36,6 +36,10 @@ public class SearchFilterPanel {
         mContext = context;
         mRowPresenter = new ListRowPresenter(FocusHighlight.ZOOM_FACTOR_NONE);
         mRowPresenter.setSelectEffectEnabled(false);
+        // v34.17: compact row height (chips are 48dp) so 7 rows stay tight on a 10-foot screen.
+        // Without this, Leanback's default lb_list_row_height=224dp leaves huge vertical gaps.
+        float density = context.getResources().getDisplayMetrics().density;
+        mRowPresenter.setRowHeight((int) (60 * density));
         mChipPresenter = new FilterOptionPresenter();
     }
 
@@ -47,7 +51,7 @@ public class SearchFilterPanel {
         return mChipPresenter;
     }
 
-    /** Build all 6 dimension rows reflecting the current persisted selection. */
+    /** Build all 7 dimension rows reflecting the current persisted selection. */
     public List<ListRow> buildRows() {
         SearchData data = SearchData.instance(mContext);
         List<ListRow> rows = new ArrayList<>();
@@ -86,12 +90,21 @@ public class SearchFilterPanel {
                 new int[]{R.string.filter_feat_any, R.string.filter_feat_live,
                         R.string.filter_feat_4k, R.string.filter_feat_hdr},
                 data.getFilterFeature()));
+        // v34.17: relevance is its own gate dimension (strict / medium / loose), never a sort key.
+        rows.add(buildRow(SearchFilterState.DIM_RELEVANCE,
+                getString(R.string.filter_dim_relevance),
+                new int[]{SearchFilterState.REL_STRICT, SearchFilterState.REL_MEDIUM, SearchFilterState.REL_LOOSE},
+                new int[]{R.string.filter_rel_strict, R.string.filter_rel_medium, R.string.filter_rel_loose},
+                data.getFilterRelevance()));
+        // v34.17: 5 objective sort modes (no "relevance" sort, composite is default).
         rows.add(buildRow(SearchFilterState.DIM_SORT,
                 getString(R.string.filter_dim_sort),
-                new int[]{SearchFilterState.SORT_RELEVANCE, SearchFilterState.SORT_DATE,
-                        SearchFilterState.SORT_VIEWS, SearchFilterState.SORT_RATING},
-                new int[]{R.string.filter_sort_relevance, R.string.filter_sort_date,
-                        R.string.filter_sort_views, R.string.filter_sort_rating},
+                new int[]{SearchFilterState.SORT_COMPOSITE, SearchFilterState.SORT_DATE,
+                        SearchFilterState.SORT_VIEWS, SearchFilterState.SORT_RATING,
+                        SearchFilterState.SORT_SUBSCRIBERS},
+                new int[]{R.string.filter_sort_composite, R.string.filter_sort_date,
+                        R.string.filter_sort_views, R.string.filter_sort_rating,
+                        R.string.filter_sort_subscribers},
                 data.getFilterSort()));
         return rows;
     }
@@ -106,129 +119,157 @@ public class SearchFilterPanel {
             mRowAdapters[dimension] = adapter;
         }
         // No HeaderItem: the dimension label is the first (non-focusable) chip in
-        // the row, keeping the 6 rows compact on a 10-foot screen.
+        // the row, keeping the 7 rows compact on a 10-foot screen.
         return new ListRow(adapter);
     }
 
     /**
-     * v34.15: the single collapsed summary row shown under the search bar once
-     * focus enters the result list. Contains one summary capsule (tapping it
-     * expands the 6 rows) plus a light "reset all" button.
+     * v34.17: collapsed single summary row showing EACH dimension's selected value
+     * as its own labeled chip ("订阅:10万+", "时间:今天", ...), all 7 dimensions
+     * included (even "不限"). Tapping any chip expands the 7 rows; the trailing
+     * light "↺ 重置全部" button resets all dimensions.
      */
     public ListRow buildSummaryRow() {
         if (mSummaryAdapter == null) {
             mSummaryAdapter = new ArrayObjectAdapter(mChipPresenter);
-            mSummaryAdapter.add(FilterOption.summary(""));
+            String[] values = summaryValues();
+            for (int dim = 0; dim < SearchFilterState.DIM_COUNT; dim++) {
+                mSummaryAdapter.add(FilterOption.summary(values[dim]));
+            }
             mSummaryAdapter.add(FilterOption.reset(getString(R.string.filter_summary_reset)));
         }
         updateSummaryCapsule();
         return new ListRow(mSummaryAdapter);
     }
 
-    /** Refresh the summary capsule text in place (preserves focus). */
+    /** Refresh all 7 summary chips in place (preserves focus). */
     public void updateSummaryCapsule() {
-        if (mSummaryAdapter == null || mSummaryAdapter.size() < 1) {
+        if (mSummaryAdapter == null || mSummaryAdapter.size() < SearchFilterState.DIM_COUNT) {
             return;
         }
-        String text = summaryText();
-        Object first = mSummaryAdapter.get(0);
-        if (first instanceof FilterOption && !((FilterOption) first).label.equals(text)) {
-            mSummaryAdapter.replace(0, FilterOption.summary(text));
+        String[] values = summaryValues();
+        for (int dim = 0; dim < SearchFilterState.DIM_COUNT; dim++) {
+            Object old = mSummaryAdapter.get(dim);
+            if (old instanceof FilterOption && !((FilterOption) old).label.equals(values[dim])) {
+                mSummaryAdapter.replace(dim, FilterOption.summary(values[dim]));
+            }
         }
     }
 
-    /**
-     * Human-readable summary of only the non-default selections, e.g.
-     * "筛选: 10万+ · 今天 · 4-20分钟 · HDR"; all defaults -> "筛选: 不限".
-     */
-    public String summaryText() {
+    /** One labeled chip per dimension, e.g. "订阅:10万+", "时间:今天", "排序:综合". */
+    public String[] summaryValues() {
         SearchData data = SearchData.instance(mContext);
-        List<String> parts = new ArrayList<>();
-        switch (data.getFilterSubscriberTier()) {
-            case SearchFilterState.SUB_10K:
-                parts.add(getString(R.string.filter_sub_10k));
-                break;
-            case SearchFilterState.SUB_100K:
-                parts.add(getString(R.string.filter_sub_100k));
-                break;
-            default:
-                break;
-        }
-        switch (data.getFilterDate()) {
-            case SearchFilterState.DATE_HOUR:
-                parts.add(getString(R.string.filter_date_hour));
-                break;
-            case SearchFilterState.DATE_TODAY:
-                parts.add(getString(R.string.filter_date_today));
-                break;
-            case SearchFilterState.DATE_WEEK:
-                parts.add(getString(R.string.filter_date_week));
-                break;
-            case SearchFilterState.DATE_MONTH:
-                parts.add(getString(R.string.filter_date_month));
-                break;
-            case SearchFilterState.DATE_YEAR:
-                parts.add(getString(R.string.filter_date_year));
-                break;
-            default:
-                break;
-        }
-        switch (data.getFilterDuration()) {
-            case SearchFilterState.DUR_UNDER_4:
-                parts.add(getString(R.string.filter_dur_under_4));
-                break;
-            case SearchFilterState.DUR_4_20:
-                parts.add(getString(R.string.filter_dur_4_20));
-                break;
-            case SearchFilterState.DUR_OVER_20:
-                parts.add(getString(R.string.filter_dur_over_20));
-                break;
-            default:
-                break;
-        }
-        switch (data.getFilterType()) {
-            case SearchFilterState.TYPE_LONG_VIDEO:
-                parts.add(getString(R.string.filter_type_long_video));
-                break;
-            case SearchFilterState.TYPE_SHORT_VIDEO:
-                parts.add(getString(R.string.filter_type_short_video));
-                break;
-            case SearchFilterState.TYPE_CHANNEL:
-                parts.add(getString(R.string.filter_type_channel));
-                break;
-            case SearchFilterState.TYPE_PLAYLIST:
-                parts.add(getString(R.string.filter_type_playlist));
-                break;
-            case SearchFilterState.TYPE_MOVIE:
-                parts.add(getString(R.string.filter_type_movie));
-                break;
-            default:
-                break;
-        }
-        switch (data.getFilterFeature()) {
-            case SearchFilterState.FEAT_LIVE:
-                parts.add(getString(R.string.filter_feat_live));
-                break;
-            case SearchFilterState.FEAT_4K:
-                parts.add(getString(R.string.filter_feat_4k));
-                break;
-            case SearchFilterState.FEAT_HDR:
-                parts.add(getString(R.string.filter_feat_hdr));
-                break;
-            default:
-                break;
-        }
-        if (parts.isEmpty()) {
-            return getString(R.string.filter_summary_any);
-        }
-        StringBuilder sb = new StringBuilder(getString(R.string.filter_summary_prefix));
-        for (int i = 0; i < parts.size(); i++) {
-            sb.append(i == 0 ? " " : " · ").append(parts.get(i));
-        }
-        return sb.toString();
+        return new String[]{
+                getString(R.string.filter_dim_subscribers) + ":" + labelForSubscriber(data.getFilterSubscriberTier()),
+                getString(R.string.filter_dim_date) + ":" + labelForDate(data.getFilterDate()),
+                getString(R.string.filter_dim_duration) + ":" + labelForDuration(data.getFilterDuration()),
+                getString(R.string.filter_dim_type) + ":" + labelForType(data.getFilterType()),
+                getString(R.string.filter_dim_feature) + ":" + labelForFeature(data.getFilterFeature()),
+                getString(R.string.filter_dim_relevance) + ":" + labelForRelevance(data.getFilterRelevance()),
+                getString(R.string.filter_dim_sort) + ":" + labelForSort(data.getFilterSort())
+        };
     }
 
-    /** v34.15: reset all 6 dimensions back to default ("不限制"). */
+    private String labelForSubscriber(int code) {
+        switch (code) {
+            case SearchFilterState.SUB_10K:
+                return getString(R.string.filter_sub_10k);
+            case SearchFilterState.SUB_100K:
+                return getString(R.string.filter_sub_100k);
+            default:
+                return getString(R.string.filter_sub_any);
+        }
+    }
+
+    private String labelForDate(int code) {
+        switch (code) {
+            case SearchFilterState.DATE_HOUR:
+                return getString(R.string.filter_date_hour);
+            case SearchFilterState.DATE_TODAY:
+                return getString(R.string.filter_date_today);
+            case SearchFilterState.DATE_WEEK:
+                return getString(R.string.filter_date_week);
+            case SearchFilterState.DATE_MONTH:
+                return getString(R.string.filter_date_month);
+            case SearchFilterState.DATE_YEAR:
+                return getString(R.string.filter_date_year);
+            default:
+                return getString(R.string.filter_date_any);
+        }
+    }
+
+    private String labelForDuration(int code) {
+        switch (code) {
+            case SearchFilterState.DUR_UNDER_4:
+                return getString(R.string.filter_dur_under_4);
+            case SearchFilterState.DUR_4_20:
+                return getString(R.string.filter_dur_4_20);
+            case SearchFilterState.DUR_OVER_20:
+                return getString(R.string.filter_dur_over_20);
+            default:
+                return getString(R.string.filter_dur_any);
+        }
+    }
+
+    private String labelForType(int code) {
+        switch (code) {
+            case SearchFilterState.TYPE_LONG_VIDEO:
+                return getString(R.string.filter_type_long_video);
+            case SearchFilterState.TYPE_SHORT_VIDEO:
+                return getString(R.string.filter_type_short_video);
+            case SearchFilterState.TYPE_CHANNEL:
+                return getString(R.string.filter_type_channel);
+            case SearchFilterState.TYPE_PLAYLIST:
+                return getString(R.string.filter_type_playlist);
+            case SearchFilterState.TYPE_MOVIE:
+                return getString(R.string.filter_type_movie);
+            default:
+                return getString(R.string.filter_type_any);
+        }
+    }
+
+    private String labelForFeature(int code) {
+        switch (code) {
+            case SearchFilterState.FEAT_LIVE:
+                return getString(R.string.filter_feat_live);
+            case SearchFilterState.FEAT_4K:
+                return getString(R.string.filter_feat_4k);
+            case SearchFilterState.FEAT_HDR:
+                return getString(R.string.filter_feat_hdr);
+            default:
+                return getString(R.string.filter_feat_any);
+        }
+    }
+
+    private String labelForRelevance(int code) {
+        switch (code) {
+            case SearchFilterState.REL_STRICT:
+                return getString(R.string.filter_rel_strict);
+            case SearchFilterState.REL_LOOSE:
+                return getString(R.string.filter_rel_loose);
+            case SearchFilterState.REL_MEDIUM:
+            default:
+                return getString(R.string.filter_rel_medium);
+        }
+    }
+
+    private String labelForSort(int code) {
+        switch (code) {
+            case SearchFilterState.SORT_DATE:
+                return getString(R.string.filter_sort_date);
+            case SearchFilterState.SORT_VIEWS:
+                return getString(R.string.filter_sort_views);
+            case SearchFilterState.SORT_RATING:
+                return getString(R.string.filter_sort_rating);
+            case SearchFilterState.SORT_SUBSCRIBERS:
+                return getString(R.string.filter_sort_subscribers);
+            case SearchFilterState.SORT_COMPOSITE:
+            default:
+                return getString(R.string.filter_sort_composite);
+        }
+    }
+
+    /** v34.17: reset all 7 dimensions back to default. */
     public void resetAll() {
         SearchData data = SearchData.instance(mContext);
         data.setFilterSubscriberTier(SearchFilterState.SUB_ANY);
@@ -236,10 +277,13 @@ public class SearchFilterPanel {
         data.setFilterDuration(SearchFilterState.DUR_ANY);
         data.setFilterType(SearchFilterState.TYPE_ANY);
         data.setFilterFeature(SearchFilterState.FEAT_ANY);
-        data.setFilterSort(SearchFilterState.SORT_RELEVANCE);
+        data.setFilterRelevance(SearchFilterState.REL_MEDIUM);
+        data.setFilterSort(SearchFilterState.SORT_COMPOSITE);
         for (int dim = 0; dim < mRowAdapters.length; dim++) {
             updateSelection(dim, 0);
         }
+        // Relevance default is MEDIUM (1), sort default is COMPOSITE (0).
+        updateSelection(SearchFilterState.DIM_RELEVANCE, SearchFilterState.REL_MEDIUM);
         updateSummaryCapsule();
     }
 

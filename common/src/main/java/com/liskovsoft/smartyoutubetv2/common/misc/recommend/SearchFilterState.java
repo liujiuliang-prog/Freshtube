@@ -8,14 +8,15 @@ import java.util.List;
 /**
  * Freshtube v34.13 visual search filter panel model.
  *
- * <p>Six flat, non-nested dimensions shown directly under the search bar:
+ * <p>Seven flat, non-nested dimensions shown directly under the search bar:
  * <ol>
- *   <li>Creator subscriber tier (local hard gate: any / 10K+ / 100K+)</li>
+ *   <li>Channel subscriber tier (local hard gate: any / 10K+ / 100K+)</li>
  *   <li>Upload date</li>
  *   <li>Duration</li>
  *   <li>Type (video split into long / short; plus channel / playlist / movie)</li>
  *   <li>Feature (live / 4K / HDR)</li>
- *   <li>Sort</li>
+ *   <li>Relevance gate (strict / medium / loose; never a sort key)</li>
+ *   <li>Sort (5 objective modes: composite / date / views / rating / subscribers)</li>
  * </ol>
  *
  * <p>Android-free and deterministic so the native option mapping, the local
@@ -62,11 +63,19 @@ public final class SearchFilterState {
     public static final int FEAT_4K = 2;
     public static final int FEAT_HDR = 3;
 
-    // Sort (maps to SearchOptions.SORT_BY_*)
-    public static final int SORT_RELEVANCE = 0;
+    // Relevance gate (local hard gate: strict / medium / loose; NOT a sort key)
+    public static final int REL_STRICT = 0;
+    public static final int REL_MEDIUM = 1;
+    public static final int REL_LOOSE = 2;
+
+    // Sort (5 objective modes; composite is the weighted default, no "relevance" sort)
+    public static final int SORT_COMPOSITE = 0;
     public static final int SORT_DATE = 1;
     public static final int SORT_VIEWS = 2;
     public static final int SORT_RATING = 3;
+    public static final int SORT_SUBSCRIBERS = 4;
+    /** Backward-compatible alias for the default composite sort. */
+    public static final int SORT_RELEVANCE = SORT_COMPOSITE;
 
     /** Dimension keys, stable order for the panel rows. */
     public static final int DIM_SUBSCRIBERS = 0;
@@ -74,8 +83,9 @@ public final class SearchFilterState {
     public static final int DIM_DURATION = 2;
     public static final int DIM_TYPE = 3;
     public static final int DIM_FEATURE = 4;
-    public static final int DIM_SORT = 5;
-    public static final int DIM_COUNT = 6;
+    public static final int DIM_RELEVANCE = 5;
+    public static final int DIM_SORT = 6;
+    public static final int DIM_COUNT = 7;
 
     /** Local hard-gate threshold derived from {@link #subscriberTier}; 0 = no gate. */
     public static long minSubscriberCount(int subscriberTier) {
@@ -108,6 +118,56 @@ public final class SearchFilterState {
      */
     public static int qualityPreference(int feature) {
         return feature == FEAT_4K || feature == FEAT_HDR ? feature : 0;
+    }
+
+    /** v34.17: local keyword hard gate derived from the relevance level. */
+    public static double minKeywordHardForRelevance(int relevance) {
+        switch (relevance) {
+            case REL_STRICT:
+                return 0.75;
+            case REL_MEDIUM:
+                return 0.45;
+            case REL_LOOSE:
+                return 0.25;
+            default:
+                return 0.45;
+        }
+    }
+
+    /** v34.17: map the sort code to the objective sort engine mode. */
+    public static SearchSortEngine.SortMode sortModeFor(int sort) {
+        switch (sort) {
+            case SORT_DATE:
+                return SearchSortEngine.SortMode.DATE;
+            case SORT_VIEWS:
+                return SearchSortEngine.SortMode.VIEWS;
+            case SORT_RATING:
+                return SearchSortEngine.SortMode.RATING;
+            case SORT_SUBSCRIBERS:
+                return SearchSortEngine.SortMode.SUBSCRIBERS;
+            case SORT_COMPOSITE:
+            default:
+                return SearchSortEngine.SortMode.COMPOSITE;
+        }
+    }
+
+    /** v34.17: map the date filter to the composite freshness half-life window. */
+    public static SearchSortEngine.TimeWindow sortTimeWindowFor(int date) {
+        switch (date) {
+            case DATE_HOUR:
+                return SearchSortEngine.TimeWindow.HOUR;
+            case DATE_TODAY:
+                return SearchSortEngine.TimeWindow.TODAY;
+            case DATE_WEEK:
+                return SearchSortEngine.TimeWindow.WEEK;
+            case DATE_MONTH:
+                return SearchSortEngine.TimeWindow.MONTH;
+            case DATE_YEAR:
+                return SearchSortEngine.TimeWindow.YEAR;
+            case DATE_ANY:
+            default:
+                return SearchSortEngine.TimeWindow.ANY;
+        }
     }
 
     /** Map the flat panel selections to the native {@link SearchOptions} mask. */
@@ -171,6 +231,8 @@ public final class SearchFilterState {
         if (feature == FEAT_LIVE) {
             opts |= SearchOptions.FEATURE_LIVE;
         }
+        // v34.17: composite and subscribers have no native sort bit (local ranking);
+        // relevance is a local gate, never a native sort.
         switch (sort) {
             case SORT_DATE:
                 opts |= SearchOptions.SORT_BY_UPLOAD_DATE;
@@ -190,6 +252,12 @@ public final class SearchFilterState {
     /** Ordered list of non-default dimension keys, for the transparency line. */
     public static List<Integer> activeDimensions(int subscriberTier, int date, int duration,
                                                  int type, int feature, int sort) {
+        return activeDimensions(subscriberTier, date, duration, type, feature, REL_MEDIUM, sort);
+    }
+
+    /** v34.17: includes the explicit relevance gate dimension. */
+    public static List<Integer> activeDimensions(int subscriberTier, int date, int duration,
+                                                 int type, int feature, int relevance, int sort) {
         List<Integer> out = new ArrayList<>();
         if (subscriberTier != SUB_ANY) {
             out.add(DIM_SUBSCRIBERS);
@@ -206,7 +274,10 @@ public final class SearchFilterState {
         if (feature != FEAT_ANY) {
             out.add(DIM_FEATURE);
         }
-        if (sort != SORT_RELEVANCE) {
+        if (relevance != REL_MEDIUM) {
+            out.add(DIM_RELEVANCE);
+        }
+        if (sort != SORT_COMPOSITE) {
             out.add(DIM_SORT);
         }
         return out;

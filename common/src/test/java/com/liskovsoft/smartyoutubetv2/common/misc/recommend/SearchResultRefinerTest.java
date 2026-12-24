@@ -54,7 +54,7 @@ public class SearchResultRefinerTest {
     }
 
     @Test
-    public void unknownTime_droppedWhenUserSetExplicitWindow() {
+    public void unknownTime_keptWhenServerWindowTrusted() {
         SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
         cfg.maxAgeDays = 7; // user explicitly chose "this week"
         SearchResultRefiner.Candidate unknown = c("unknown", "降噪耳机测评", "", -1);
@@ -63,9 +63,9 @@ public class SearchResultRefinerTest {
         SearchResultRefiner.Candidate fresh = c("fresh", "降噪耳机测评", "", 1);
         SearchResultRefiner.Result r = SearchResultRefiner.refine(
                 Arrays.asList(unknown, fresh), "降噪耳机", NOW, cfg);
-        // Cannot prove unknown-time item is inside "this week" -> precision drops it.
-        assertEquals(1, r.items.size());
-        assertEquals("fresh", r.items.get(0).id);
+        // v34.17: server-side time window is trusted, so unknown publication time is
+        // kept (demoted by the ranking engine) rather than silently deleted.
+        assertEquals(2, r.items.size());
     }
 
     @Test

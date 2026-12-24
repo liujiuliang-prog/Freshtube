@@ -880,12 +880,13 @@
     <string name="search_sort_views">最多观看</string>
     <string name="search_sort_date">最新发布</string>
     <string name="search_sort_rating">评分最高</string>
-    <!-- Freshtube v34.13 flat 6-dimension visual filter panel -->
-    <string name="filter_dim_subscribers">UP主订阅</string>
+    <!-- Freshtube v34.13/34.17 flat 7-dimension visual filter panel -->
+    <string name="filter_dim_subscribers">频道订阅数</string>
     <string name="filter_dim_date">时间</string>
     <string name="filter_dim_duration">时长</string>
     <string name="filter_dim_type">类型</string>
     <string name="filter_dim_feature">特性</string>
+    <string name="filter_dim_relevance">相关性</string>
     <string name="filter_dim_sort">排序</string>
     <string name="filter_sub_any">不限</string>
     <string name="filter_sub_10k">1万+</string>
@@ -910,11 +911,15 @@
     <string name="filter_feat_live">直播</string>
     <string name="filter_feat_4k">4K</string>
     <string name="filter_feat_hdr">HDR</string>
-    <string name="filter_sort_relevance">综合相关</string>
+    <string name="filter_rel_strict">严格</string>
+    <string name="filter_rel_medium">中等</string>
+    <string name="filter_rel_loose">宽松</string>
+    <string name="filter_sort_composite">综合排序</string>
     <string name="filter_sort_date">最新发布</string>
     <string name="filter_sort_views">最多观看</string>
-    <string name="filter_sort_rating">评分最高</string>
-    <!-- Freshtube v34.15 collapsed summary bar -->
+    <string name="filter_sort_rating">高评价</string>
+    <string name="filter_sort_subscribers">大V优先</string>
+    <!-- Freshtube v34.15/34.17 collapsed summary bar -->
     <string name="filter_summary_prefix">筛选:</string>
     <string name="filter_summary_any">筛选: 不限</string>
     <string name="filter_summary_reset">↺ 重置全部</string>

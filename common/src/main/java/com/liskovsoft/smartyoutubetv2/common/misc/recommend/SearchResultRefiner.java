@@ -82,7 +82,9 @@ public final class SearchResultRefiner {
         public double minKeywordHard = 0.36;          // > descOnlyCap -> title must truly hit
         public int minDurationSec = -1;               // -1 = user did not constrain duration
         public int maxDurationSec = -1;
-        public boolean unknownTimeDroppedWhenWindowSet = true;
+        // v34.17: unknown publication time is KEPT (server-side time window is trusted),
+        // demoted by the ranking engine rather than silently deleted.
+        public boolean unknownTimeDroppedWhenWindowSet = false;
 
         // ---- v34.13 visual filter panel hard gates (local, never relaxed) ----
         // YouTube search has no native parameter for creator subscriber count, so
@@ -101,6 +103,15 @@ public final class SearchResultRefiner {
         // mutually exclusive relevance/views/rating/date sorts. Step 0 hard
         // constraints are untouched; gates only bucket, never delete.
         public SearchRankProfile.Config rankProfile = null;
+
+        // ---- v34.17: relevance gate level + objective 5-mode sort engine ----
+        // relevanceLevel: -1 = legacy keywordScore; 0 = strict, 1 = medium, 2 = loose.
+        // sortMode: null = legacy rankProfile/kernel; non-null = SearchSortEngine modes.
+        public int relevanceLevel = -1;
+        public SearchSortEngine.SortMode sortMode = null;
+        public SearchSortEngine.TimeWindow sortTimeWindow = SearchSortEngine.TimeWindow.ANY;
+        // True when the caller applies an explicit upload-date window (drives composite T half-life).
+        public boolean tagStuffingGuard = false;
     }
 
     /**
@@ -125,6 +136,7 @@ public final class SearchResultRefiner {
         // Multi-dimensional signals harvested from the parallel native queries.
         // -1 = that dimension had no query / unknown absolute value.
         public long viewCount = -1;           // parsed from "1.2M views" / "3.4万次观看"
+        public long likeCount = -1;           // -1 = unknown (search results expose no likes)
         public int relevanceRank = -1;        // position in the relevance-sorted query
         public int viewRank = -1;             // position in the view-count-sorted query
         public int ratingRank = -1;           // position in the rating-sorted query
@@ -205,7 +217,12 @@ public final class SearchResultRefiner {
         // Last resort WITHIN the hard-constraint pool: never blank by ranking,
         // but never relax the user's explicit choice to pad the list.
         List<Candidate> fallback = new ArrayList<>(pool);
-        sortByPublishedDesc(fallback);
+        if (cfg.sortMode != null) {
+            SearchSortEngine.Config sc = sortEngineConfig(cfg);
+            SearchSortEngine.rank(fallback, now, sc);
+        } else {
+            sortByPublishedDesc(fallback);
+        }
         return new Result(fallback, false, Strength.RANK_ONLY, true);
     }
 
@@ -236,7 +253,9 @@ public final class SearchResultRefiner {
             }
             // Resolve time and keyword once; absolute timestamp wins over relative text.
             c.publishedAgeDays = resolveAgeDays(c, now);
-            c.keywordScore = keywordScore(c.title, c.description, query);
+            c.keywordScore = cfg.relevanceLevel >= 0
+                    ? relevanceScore(c.title, c.description, query, cfg.relevanceLevel)
+                    : keywordScore(c.title, c.description, query);
             if (!matchesUserChoice(c, cfg)) {
                 continue;
             }
@@ -436,6 +455,118 @@ public final class SearchResultRefiner {
         return score;
     }
 
+    /**
+     * v34.17 relevance gate (strict / medium / loose), separate from sorting.
+     *
+     * <p>Strips a trailing dense #tag block so videos that only stuff keywords in
+     * tags cannot pass. Strict requires high title coverage; medium covers title or
+     * description head (200 chars); loose additionally allows bilingual/synonym
+     * expansion. The caller compares the returned score against the level's hard
+     * bar ({@code minKeywordHard}: 0.75 / 0.45 / 0.25).</p>
+     */
+    public static double relevanceScore(String title, String description, String query, int level) {
+        String q = normalize(query);
+        if (q.isEmpty()) {
+            return 1.0;
+        }
+        String cleanTitle = stripTrailingTags(title);
+        String cleanDesc = stripTrailingTags(description);
+        if (cleanDesc.length() > 200) {
+            cleanDesc = cleanDesc.substring(0, 200);
+        }
+        String t = normalize(cleanTitle);
+        String d = normalize(cleanDesc);
+        if (t.contains(q)) {
+            return 1.0;
+        }
+        Set<String> qTokens = tokenize(q);
+        if (level >= 2) {
+            qTokens = expandBilingual(qTokens);
+        }
+        if (qTokens.isEmpty()) {
+            return 0.0;
+        }
+        Set<String> tTokens = tokenize(t);
+        Set<String> dTokens = tokenize(d);
+        double titleCov = coverage(qTokens, tTokens);
+        double descCov = coverage(qTokens, dTokens);
+        double score = 0.8 * titleCov + 0.2 * descCov;
+        if (level == 0) {
+            // Strict: title coverage dominant, no description-only padding.
+            score = titleCov;
+        }
+        if (titleCov <= 0.0 && score > 0.35) {
+            score = 0.35; // description-only matches never outrank a genuine title hit
+        }
+        return score;
+    }
+
+    /** Remove a trailing block of dense hashtags (e.g. "#a #b #c #d ..."). */
+    public static String stripTrailingTags(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return text == null ? "" : text;
+        }
+        String s = text.trim();
+        String[] parts = s.split("\\s+");
+        int end = parts.length;
+        int tagRun = 0;
+        while (end > 0 && isTagToken(parts[end - 1])) {
+            end--;
+            tagRun++;
+        }
+        // Only strip when it looks like a dense tag block (>=3 tags, or >=2 tags
+        // occupying a clear trailing section), so a single inline "#AI" is kept.
+        if (tagRun < 3 && tagRun < parts.length / 2) {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < end; i++) {
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(parts[i]);
+        }
+        return sb.toString();
+    }
+
+    private static boolean isTagToken(String token) {
+        return token.length() > 1 && token.charAt(0) == '#';
+    }
+
+    /** Small, general bilingual/synonym expansion used only by the loose relevance gate. */
+    private static Set<String> expandBilingual(Set<String> tokens) {
+        Set<String> out = new LinkedHashSet<>(tokens);
+        for (String token : tokens) {
+            String[] group = BILINGUAL_GROUPS.get(token);
+            if (group != null) {
+                Collections.addAll(out, group);
+            }
+        }
+        return out;
+    }
+
+    private static final Map<String, String[]> BILINGUAL_GROUPS = buildBilingualGroups();
+
+    private static Map<String, String[]> buildBilingualGroups() {
+        Map<String, String[]> map = new HashMap<>();
+        String[][] groups = new String[][]{
+                {"euv", "极紫外", "extreme", "ultraviolet", "光刻机", "lithography"},
+                {"光刻", "光刻机", "lithography", "litho", "euv"},
+                {"中国", "china", "chinese", "国产"},
+                {"芯片", "chip", "semiconductor", "半导体", "晶圆"},
+                {"华为", "huawei"},
+                {"人工智能", "ai", "artificial", "intelligence"},
+                {"测评", "评测", "review", "test", "开箱"},
+                {"教程", "教学", "tutorial", "howto"},
+        };
+        for (String[] g : groups) {
+            for (String word : g) {
+                map.put(word, g);
+            }
+        }
+        return map;
+    }
+
     private static double coverage(Set<String> queryTokens, Set<String> targetTokens) {
         if (queryTokens.isEmpty() || targetTokens.isEmpty()) {
             return 0.0;
@@ -496,12 +627,19 @@ public final class SearchResultRefiner {
         // hard blocks) is already enforced in step 0 and is NEVER relaxed here. Tiers
         // only tune the SOFT keyword bar on top of minKeywordHard and the ranking
         // emphasis, so "never blank" can never smuggle back a non-matching result.
-        double minKw = Math.max(cfg.minKeywordHard,
-                strength == Strength.STRICT ? cfg.minKeywordScoreStrict
-                : strength == Strength.STANDARD
-                    ? (cfg.minKeywordScoreOverride >= 0 ? cfg.minKeywordScoreOverride
-                       : cfg.minKeywordScoreStandard)
-                    : 0.0);
+        double minKw;
+        if (cfg.sortMode != null) {
+            // v34.17: the explicit relevance level IS the keyword bar; never
+            // silently tighten it with the legacy strength/intent tiers.
+            minKw = cfg.minKeywordHard;
+        } else {
+            minKw = Math.max(cfg.minKeywordHard,
+                    strength == Strength.STRICT ? cfg.minKeywordScoreStrict
+                    : strength == Strength.STANDARD
+                        ? (cfg.minKeywordScoreOverride >= 0 ? cfg.minKeywordScoreOverride
+                           : cfg.minKeywordScoreStandard)
+                        : 0.0);
+        }
         List<Candidate> kept = new ArrayList<>();
 
         for (Candidate c : pool) {
@@ -515,7 +653,10 @@ public final class SearchResultRefiner {
             return kept;
         }
 
-        if (cfg.rankProfile != null) {
+        if (cfg.sortMode != null) {
+            // v34.17: 5 explicit objective sort modes. Relevance is a gate, never a sort key.
+            SearchSortEngine.rank(kept, now, sortEngineConfig(cfg));
+        } else if (cfg.rankProfile != null) {
             // Composable gate + priority ranking across relevance/views/rating/date.
             Collections.sort(kept, cfg.rankProfile.comparator(now));
         } else if (cfg.useSharedRankingKernel) {
@@ -525,8 +666,18 @@ public final class SearchResultRefiner {
         }
         // v34.15: 4K/HDR as a soft quality preference - buoy matching items a
         // bounded number of slots without deleting or reordering everything.
-        applyQualityPreference(kept, cfg);
+        if (cfg.sortMode == null) {
+            applyQualityPreference(kept, cfg);
+        }
         return applyAuthorCap(kept, cfg.maxPerAuthor);
+    }
+
+    private static SearchSortEngine.Config sortEngineConfig(Config cfg) {
+        SearchSortEngine.Config sc = new SearchSortEngine.Config();
+        sc.sortMode = cfg.sortMode;
+        sc.timeWindow = cfg.sortTimeWindow;
+        sc.qualityPreference = cfg.qualityPreference;
+        return sc;
     }
 
     /**

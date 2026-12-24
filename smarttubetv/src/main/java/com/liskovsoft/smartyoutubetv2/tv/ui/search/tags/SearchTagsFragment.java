@@ -336,6 +336,19 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
                 adapter.sync(group);
             }
             return;
+        } else if (action == VideoGroup.ACTION_REMOVE || action == VideoGroup.ACTION_REMOVE_AUTHOR) {
+            // Freshtube: negative feedback loop for search. A removal group carries the
+            // video(s) to drop; apply it to the matching result adapter immediately,
+            // mirroring VideoGridFragment's smooth-remove behavior.
+            VideoGroupObjectAdapter adapter = mSearchGroupAdapters.get(group.getId());
+            if (adapter != null) {
+                if (action == VideoGroup.ACTION_REMOVE_AUTHOR) {
+                    adapter.removeAuthor(group);
+                } else {
+                    adapter.remove(group);
+                }
+            }
+            return;
         }
 
         if (group.isEmpty()) {

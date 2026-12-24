@@ -14,6 +14,8 @@ import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.ObjectAdapter;
+import androidx.leanback.widget.Presenter;
+import androidx.leanback.widget.PresenterSelector;
 import androidx.leanback.widget.RowPresenter.ViewHolder;
 import androidx.leanback.widget.SpeechRecognitionCallback;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -22,6 +24,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.app.models.search.SearchTagsProvider;
 import com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchFilterState;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -32,6 +35,8 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.base.OnItemLongPressedListene
 import com.liskovsoft.smartyoutubetv2.tv.presenter.vineyard.TagPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.search.SearchSupportFragment;
+import com.liskovsoft.smartyoutubetv2.tv.ui.search.filter.FilterOption;
+import com.liskovsoft.smartyoutubetv2.tv.ui.search.filter.SearchFilterPanel;
 
 import net.gotev.speech.GoogleVoiceTypingDisabledException;
 import net.gotev.speech.Speech;
@@ -49,9 +54,10 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
     private TagAdapter mSearchTagsAdapter;
     //private ObjectAdapter mItemResultsAdapter;
-    private ArrayObjectAdapter mResultsAdapter; // contains tags adapter and results adapter (see attachAdapter method)
+    private ArrayObjectAdapter mResultsAdapter; // contains filter panel rows, tags adapter and results adapter
     private ListRowPresenter mResultsPresenter;
     private TagPresenter mTagsPresenter;
+    private SearchFilterPanel mFilterPanel;
 
     private boolean mIsStopping;
     private SearchTagsProvider mSearchTagsProvider;
@@ -64,11 +70,26 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         mProgressBarManager = new ProgressBarManager();
         mResultsPresenter = new CustomListRowPresenter();
         mResultsPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
-        mResultsAdapter = new ArrayObjectAdapter(mResultsPresenter);
+        mFilterPanel = new SearchFilterPanel(getContext());
+        // Freshtube v34.13: 6 flat filter rows use a dedicated list-row presenter
+        // (no row zoom so only chips zoom), while tags/result rows keep the original presenter.
+        mResultsAdapter = new ArrayObjectAdapter(new PresenterSelector() {
+            @Override
+            public Presenter getPresenter(Object item) {
+                if (item instanceof ListRow && ((ListRow) item).getAdapter() instanceof ArrayObjectAdapter) {
+                    ObjectAdapter a = ((ListRow) item).getAdapter();
+                    if (a.size() > 0 && a.get(0) instanceof FilterOption) {
+                        return mFilterPanel.getRowPresenter();
+                    }
+                }
+                return mResultsPresenter;
+            }
+        });
         mTagsPresenter = new TagPresenter();
         mSearchTagsAdapter = new TagAdapter(getContext(), mTagsPresenter, "");
         setSearchResultProvider(this);
         setupListenersAndPermissions();
+        attachFilterPanelRows();
     }
 
     @Override
@@ -132,8 +153,52 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     }
 
     protected abstract void onItemViewSelected(Object item);
-    
+
     protected abstract void onItemViewClicked(Object item);
+
+    @Override
+    protected int getPinnedTopRowCount() {
+        return SearchFilterState.DIM_COUNT; // keep search bar visible while using the 6 filter rows
+    }
+
+    /** Freshtube v34.13: 6 flat filter rows sit directly under the search bar. */
+    private void attachFilterPanelRows() {
+        if (mResultsAdapter == null) {
+            return;
+        }
+        List<ListRow> rows = mFilterPanel.buildRows();
+        for (int i = 0; i < rows.size(); i++) {
+            if (i < mResultsAdapter.size()) {
+                mResultsAdapter.replace(i, rows.get(i));
+            } else {
+                mResultsAdapter.add(rows.get(i));
+            }
+        }
+    }
+
+    /** Update one dimension's selected chip in place, preserving focus. */
+    protected void updateFilterSelection(int dimension, int selectedCode) {
+        if (mFilterPanel != null) {
+            mFilterPanel.updateSelection(dimension, selectedCode);
+        }
+    }
+
+    /** Index right after the 6 filter rows, where search history belongs. */
+    private int tagsRowIndex() {
+        int count = 0;
+        if (mResultsAdapter != null) {
+            for (int i = 0; i < mResultsAdapter.size(); i++) {
+                Object row = mResultsAdapter.get(i);
+                if (row instanceof ListRow && ((ListRow) row).getAdapter() instanceof ArrayObjectAdapter) {
+                    ObjectAdapter a = ((ListRow) row).getAdapter();
+                    if (a.size() > 0 && a.get(0) instanceof FilterOption) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
 
     protected void setSearchTagsProvider(SearchTagsProvider provider) {
         mSearchTagsProvider = provider;
@@ -217,7 +282,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         String query = adapter.getAdapterOptions().get(PaginationAdapter.KEY_TAG);
         mSearchTagsProvider.search(query, results -> {
             adapter.addAllItems(results);
-            attachAdapter(0, adapter);
+            attachAdapter(tagsRowIndex(), adapter);
             // Same suggestions in the keyboard
             //displayCompletions(toCompletions(results));
         });
@@ -276,16 +341,28 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     }
 
     protected void clearTags() {
-        if (containsAdapter(mSearchTagsAdapter)) {
-            detachAdapter(0);
-        }
+        detachAdapter(mSearchTagsAdapter);
     }
 
     protected void removeTag(Tag tag) {
         if (containsAdapter(mSearchTagsAdapter)) {
             mSearchTagsAdapter.remove(tag);
             if (mSearchTagsAdapter.size() == 0) {
-                detachAdapter(0);
+                detachAdapter(mSearchTagsAdapter);
+            }
+        }
+    }
+
+    /** Detach the row hosting a given adapter, regardless of its index. */
+    private void detachAdapter(ObjectAdapter adapter) {
+        if (mResultsAdapter == null || adapter == null) {
+            return;
+        }
+        for (int i = 0; i < mResultsAdapter.size(); i++) {
+            Object row = mResultsAdapter.get(i);
+            if (row instanceof ListRow && ((ListRow) row).getAdapter() == adapter) {
+                mResultsAdapter.removeItems(i, 1);
+                return;
             }
         }
     }

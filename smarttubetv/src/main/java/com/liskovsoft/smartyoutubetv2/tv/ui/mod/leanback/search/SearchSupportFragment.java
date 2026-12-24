@@ -868,10 +868,15 @@ public class SearchSupportFragment extends Fragment {
         focusOnResults();
     }
 
+    /** Freshtube v34.13: number of pinned top rows (the filter panel). */
+    protected int getPinnedTopRowCount() {
+        return 0;
+    }
+
     void updateSearchBarVisibility() {
         int position = mRowsSupportFragment != null ? mRowsSupportFragment.getSelectedPosition() : -1;
         try {
-            mSearchBar.setVisibility(position <=0 || mResultAdapter == null
+            mSearchBar.setVisibility(position <= getPinnedTopRowCount() || mResultAdapter == null
                     || mResultAdapter.size() == 0 ? View.VISIBLE : View.GONE);
         } catch (NullPointerException e) {
             // Fatal Exception: java.lang.NullPointerException

@@ -380,6 +380,27 @@ public final class SearchCalibration {
                     getStrength(context), false, 0);
         }
 
+        // v34.13: when the creator subscriber gate is active, enrich distinct channel
+        // subscriber counts once (bounded concurrency + cache). Zero extra requests
+        // when the tier is "any".
+        SearchData panelData = SearchData.instance(context);
+        boolean subscriberGateActive = SearchFilterState.minSubscriberCount(
+                panelData.getFilterSubscriberTier()) > 0;
+        if (subscriberGateActive) {
+            List<MediaItem> allItems = new ArrayList<>();
+            for (TaggedGroup t : tagged) {
+                if (t == null || t.groups == null) {
+                    continue;
+                }
+                for (MediaGroup group : t.groups) {
+                    if (group != null && group.getMediaItems() != null) {
+                        allItems.addAll(group.getMediaItems());
+                    }
+                }
+            }
+            ChannelSubscriberResolver.enrich(allItems);
+        }
+
         Map<String, MediaItem> byId = new HashMap<>();
         Set<String> watchedIds = isEnabled(context) ? collectWatchedIds(context) : Collections.<String>emptySet();
         BlockedChannelData blockedChannels = isEnabled(context) ? BlockedChannelData.instance(context) : null;
@@ -417,6 +438,10 @@ public final class SearchCalibration {
                         c.publishedAt = item.getPublishedDate();
                         c.productionDate = item.getProductionDate();
                         c.durationSec = item.getDurationMs() > 0 ? item.getDurationMs() / 1000L : 0L;
+                        c.isShorts = item.isShorts();
+                        c.subscriberCount = subscriberGateActive
+                                ? ChannelSubscriberResolver.get(item.getChannelId())
+                                : -1L;
                         c.nativeRank = rank;
                         c.viewCount = SearchRankProfile.parseViewCount(item.getSecondTitle());
                         c.blocked = isBlocked(c, item, id, watchedIds, blockedChannels,
@@ -509,6 +534,10 @@ public final class SearchCalibration {
         int[] duration = durationWindowSec(userOptions);
         cfg.minDurationSec = duration[0];
         cfg.maxDurationSec = duration[1];
+        // v34.13 flat 6-dimension panel hard gates (local, never relaxed)
+        SearchData panel = SearchData.instance(context);
+        cfg.minSubscriberCount = SearchFilterState.minSubscriberCount(panel.getFilterSubscriberTier());
+        cfg.videoForm = SearchFilterState.videoForm(panel.getFilterType());
         cfg.maxPerAuthor = 3;
         // Banned-word list is intentionally configurable and empty by default;
         // who defines/maintains it is a compliance decision, never hardcoded here.

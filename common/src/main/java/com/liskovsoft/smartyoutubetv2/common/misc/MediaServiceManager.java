@@ -116,6 +116,11 @@ public class MediaServiceManager implements OnAccountChange {
         return sInstance;
     }
 
+    /** Freshtube v34.13: direct access to the metadata service for subscriber enrichment. */
+    public MediaItemService getMediaItemService() {
+        return mItemService;
+    }
+
     public void loadMetadata(MediaItem mediaItem, OnMetadata onMetadata) {
         loadMetadata(mediaItem, onMetadata, null, null);
     }

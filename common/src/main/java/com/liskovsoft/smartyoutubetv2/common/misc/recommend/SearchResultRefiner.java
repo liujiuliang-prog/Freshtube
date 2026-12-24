@@ -84,6 +84,13 @@ public final class SearchResultRefiner {
         public int maxDurationSec = -1;
         public boolean unknownTimeDroppedWhenWindowSet = true;
 
+        // ---- v34.13 visual filter panel hard gates (local, never relaxed) ----
+        // YouTube search has no native parameter for creator subscriber count, so
+        // the panel's "10K+ / 100K+" gate is enforced here as an exact AND filter.
+        public long minSubscriberCount = 0;          // 0 = any; 10_000 / 100_000
+        public int videoForm = 0;                    // 0 = any, 1 = long video, 2 = short video
+        public int maxShortVideoSec = 60;            // Shorts boundary when isShorts flag unavailable
+
         // ---- Composable gate + priority ranking (null = legacy shared-kernel order) ----
         // Non-null activates the multi-dimensional sort that unlocks YouTube's
         // mutually exclusive relevance/views/rating/date sorts. Step 0 hard
@@ -104,6 +111,8 @@ public final class SearchResultRefiner {
         public String productionDate;         // localized relative-time text, may be null
         public int publishedAgeDays = -1;     // resolved age in days, -1 = unknown
         public long durationSec;
+        public long subscriberCount = -1;     // channel subscriber count, -1 = unknown (hidden/not enriched)
+        public boolean isShorts;              // native Shorts marker
         public int nativeRank;                // 0-based position in the merged native pool
         public double keywordScore;           // computed by refine()
         // Multi-dimensional signals harvested from the parallel native queries.
@@ -255,6 +264,27 @@ public final class SearchResultRefiner {
                 return false;
             }
             if (cfg.maxDurationSec >= 0 && c.durationSec > cfg.maxDurationSec) {
+                return false;
+            }
+        }
+        // v34.13: long / short video form from the flat Type dimension.
+        // Shorts = native isShorts flag or duration <= maxShortVideoSec;
+        // long video = known duration above the Shorts boundary and not a Short.
+        if (cfg.videoForm == 1) {
+            if (c.isShorts || (c.durationSec > 0 && c.durationSec <= cfg.maxShortVideoSec)) {
+                return false;
+            }
+        } else if (cfg.videoForm == 2) {
+            boolean shortByFlag = c.isShorts;
+            boolean shortByDuration = c.durationSec > 0 && c.durationSec <= cfg.maxShortVideoSec;
+            if (!shortByFlag && !shortByDuration) {
+                return false;
+            }
+        }
+        // v34.13: hard creator subscriber gate. Unknown/hidden subscriber count
+        // cannot be proven to meet the threshold, so it is dropped (no silent relax).
+        if (cfg.minSubscriberCount > 0) {
+            if (c.subscriberCount < cfg.minSubscriberCount) {
                 return false;
             }
         }

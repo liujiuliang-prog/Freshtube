@@ -378,6 +378,106 @@ public class SearchResultRefinerTest {
         }
     }
 
+    // ---------------- v34.13 hard gates: subscriber tier & long/short video ----------------
+
+    @Test
+    public void subscriberGate_10K_dropsSmallAndUnknownChannels() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.minSubscriberCount = 10_000;
+        SearchResultRefiner.Candidate big = c("big", "EUV光刻机中国突破", "", 5);
+        big.subscriberCount = 250_000;
+        SearchResultRefiner.Candidate small = c("small", "EUV光刻机中国解读", "", 5);
+        small.subscriberCount = 5_210;
+        SearchResultRefiner.Candidate hidden = c("hidden", "EUV光刻机中国分析", "", 5);
+        hidden.subscriberCount = -1;
+
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(big, small, hidden), "EUV光刻机中国", NOW, cfg);
+        assertEquals(1, r.items.size());
+        assertEquals("big", r.items.get(0).id);
+    }
+
+    @Test
+    public void subscriberGate_100K_strictThreshold() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.minSubscriberCount = 100_000;
+        SearchResultRefiner.Candidate a = c("a", "EUV光刻机进展", "", 3);
+        a.subscriberCount = 99_999;
+        SearchResultRefiner.Candidate b = c("b", "EUV光刻机进展快评", "", 3);
+        b.subscriberCount = 100_000;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(a, b), "EUV光刻机", NOW, cfg);
+        assertEquals(1, r.items.size());
+        assertEquals("b", r.items.get(0).id);
+    }
+
+    @Test
+    public void subscriberGate_any_keepsAllChannels() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.minSubscriberCount = 0;
+        SearchResultRefiner.Candidate small = c("small", "EUV光刻机中国", "", 5);
+        small.subscriberCount = 100;
+        SearchResultRefiner.Candidate hidden = c("hidden", "EUV光刻机中国分析", "", 5);
+        hidden.subscriberCount = -1;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(small, hidden), "EUV光刻机中国", NOW, cfg);
+        assertEquals(2, r.items.size());
+    }
+
+    @Test
+    public void videoForm_long_keepsOnlyLongVideos() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.videoForm = 1;
+        SearchResultRefiner.Candidate longV = c("long", "EUV光刻机深度解析", "", 4);
+        longV.durationSec = 900;
+        SearchResultRefiner.Candidate shortV = c("short", "EUV光刻机快讯", "", 4);
+        shortV.durationSec = 45;
+        SearchResultRefiner.Candidate flaggedShort = c("flagged", "EUV光刻机短片", "", 4);
+        flaggedShort.durationSec = 300;
+        flaggedShort.isShorts = true;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(longV, shortV, flaggedShort), "EUV光刻机", NOW, cfg);
+        assertEquals(1, r.items.size());
+        assertEquals("long", r.items.get(0).id);
+    }
+
+    @Test
+    public void videoForm_short_keepsOnlyShortVideos() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.videoForm = 2;
+        SearchResultRefiner.Candidate longV = c("long", "EUV光刻机深度解析", "", 4);
+        longV.durationSec = 900;
+        SearchResultRefiner.Candidate shortV = c("short", "EUV光刻机快讯", "", 4);
+        shortV.durationSec = 45;
+        SearchResultRefiner.Candidate flaggedShort = c("flagged", "EUV光刻机短片", "", 4);
+        flaggedShort.durationSec = 300;
+        flaggedShort.isShorts = true;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(longV, shortV, flaggedShort), "EUV光刻机", NOW, cfg);
+        assertEquals(2, r.items.size());
+        assertTrue(r.items.contains(shortV) && r.items.contains(flaggedShort));
+    }
+
+    @Test
+    public void combinedGates_subscriberAndFormAreAnded() {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.minSubscriberCount = 10_000;
+        cfg.videoForm = 1;
+        SearchResultRefiner.Candidate pass = c("pass", "EUV光刻机深度解析", "", 4);
+        pass.subscriberCount = 50_000;
+        pass.durationSec = 720;
+        SearchResultRefiner.Candidate smallLong = c("smallLong", "EUV光刻机解读", "", 4);
+        smallLong.subscriberCount = 2_000;
+        smallLong.durationSec = 720;
+        SearchResultRefiner.Candidate bigShort = c("bigShort", "EUV光刻机快讯", "", 4);
+        bigShort.subscriberCount = 500_000;
+        bigShort.durationSec = 30;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(pass, smallLong, bigShort), "EUV光刻机", NOW, cfg);
+        assertEquals(1, r.items.size());
+        assertEquals("pass", r.items.get(0).id);
+    }
+
     // ---------------- determinism / shared kernel ----------------
 
     @Test

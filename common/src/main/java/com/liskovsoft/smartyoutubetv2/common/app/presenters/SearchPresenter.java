@@ -5,7 +5,6 @@ import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
-import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -25,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.CalibrationSummary;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchCalibration;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchFilterState;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchIntents;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchRankProfile;
 import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchResultRefiner;
@@ -52,11 +52,6 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     private String mSearchText;
     private boolean mIsVoice;
     private boolean mStartPlay;
-    private int mUploadDateOptions;
-    private int mDurationOptions;
-    private int mTypeOptions;
-    private int mFeatureOptions;
-    private int mSortingOptions;
     private Video mCurrentVideo;
 
     private SearchPresenter(Context context) {
@@ -99,11 +94,6 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         super.onFinish();
 
         mSearchText = null;
-        mUploadDateOptions = 0;
-        mDurationOptions = 0;
-        mTypeOptions = 0;
-        mFeatureOptions = 0;
-        mSortingOptions = 0;
         mIsVoice = false;
     }
 
@@ -215,8 +205,40 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         loadSearchResult(searchText);
     }
 
+    /** Derive the native SearchOptions mask from the 6 flat panel dimensions. */
     private int currentSearchOptions() {
-        return mUploadDateOptions | mDurationOptions | mTypeOptions | mFeatureOptions | mSortingOptions;
+        SearchData data = getSearchData();
+        return SearchFilterState.toNativeOptions(
+                data.getFilterDate(), data.getFilterDuration(), data.getFilterType(),
+                data.getFilterFeature(), data.getFilterSort());
+    }
+
+    /** Freshtube v34.13: one chip selected on the flat 6-dimension panel. */
+    public void onFilterOptionSelected(int dimension, int code) {
+        SearchData data = getSearchData();
+        switch (dimension) {
+            case SearchFilterState.DIM_SUBSCRIBERS:
+                data.setFilterSubscriberTier(code);
+                break;
+            case SearchFilterState.DIM_DATE:
+                data.setFilterDate(code);
+                break;
+            case SearchFilterState.DIM_DURATION:
+                data.setFilterDuration(code);
+                break;
+            case SearchFilterState.DIM_TYPE:
+                data.setFilterType(code);
+                break;
+            case SearchFilterState.DIM_FEATURE:
+                data.setFilterFeature(code);
+                break;
+            case SearchFilterState.DIM_SORT:
+                data.setFilterSort(code);
+                break;
+            default:
+                return;
+        }
+        loadSearchResult();
     }
 
     /**
@@ -288,7 +310,7 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                                 if (calibrated.bannedQuery) {
                                     return;
                                 }
-                                List<String> constraintLabels = constraintLabels(userOptions);
+                                List<String> constraintLabels = constraintLabels();
                                 String joiner = getContext().getString(R.string.search_cal_joiner);
                                 if (calibrated.items.isEmpty()) {
                                     // Precision over padding: no candidate provably matched the
@@ -468,39 +490,15 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     }
 
     /**
-     * Freshtube search UI: 3 clean layers instead of dumping 8 engine categories at once.
-     * Layer 1 (default): one-tap scenario presets — a remote user picks an intent, not
-     * a handful of filter dimensions. Layer 2 ("More filters"): only human-readable
-     * filters and simple sort. Layer 3 ("Advanced"): calibration strength, multi-condition,
-     * composable rank profile and intent templates — tucked away, never in the user's face.
-     * The calibration kernel itself is untouched.
+     * Freshtube v34.13: the 6 filter dimensions now live in the always-visible
+     * panel directly under the search bar, so the gear holds ONLY engine tunables
+     * (calibration strength, multi-condition, composable rank profile, intent).
+     * Abstract scenario presets are gone from the main UI.
      */
     private void showSettingsDialog() {
-        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
-
-        appendPresetCategory(settingsPresenter);
-        settingsPresenter.appendSingleButton(UiOptionItem.from(
-                getContext().getString(R.string.search_more_filters),
-                option -> showFiltersDialog()));
-        settingsPresenter.appendSingleButton(UiOptionItem.from(
-                getContext().getString(R.string.search_advanced_settings),
-                option -> showAdvancedDialog()));
-
-        settingsPresenter.showDialog(getContext().getString(R.string.settings_search));
+        showAdvancedDialog();
     }
 
-    /** Layer 2: plain-language filters and simple sort only. */
-    private void showFiltersDialog() {
-        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
-        appendFilterByDateCategory(settingsPresenter);
-        appendFilterByDurationCategory(settingsPresenter);
-        appendFilterByTypeCategory(settingsPresenter);
-        appendFilterByFeatureCategory(settingsPresenter);
-        appendSortSimpleCategory(settingsPresenter);
-        settingsPresenter.showDialog(getContext().getString(R.string.search_more_filters));
-    }
-
-    /** Layer 3: engine tunables, hidden from the default view. */
     private void showAdvancedDialog() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
         appendCalibrationCategory(settingsPresenter);
@@ -510,98 +508,7 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         settingsPresenter.showDialog(getContext().getString(R.string.search_advanced_settings));
     }
 
-    private static final int PRESET_ALL = 0;
-    private static final int PRESET_LATEST = 1;
-    private static final int PRESET_LONG = 2;
-    private static final int PRESET_4K = 3;
-
-    /** One-tap scenario presets: each clears other filters so picking one is unambiguous. */
-    private void appendPresetCategory(AppDialogPresenter settingsPresenter) {
-        int selected = -1;
-        int opts = currentSearchOptions();
-        if (opts == 0) {
-            selected = PRESET_ALL;
-        } else if (mUploadDateOptions == SearchOptions.UPLOAD_DATE_THIS_MONTH
-                && mDurationOptions == 0 && mTypeOptions == 0 && mFeatureOptions == 0
-                && mSortingOptions == SearchOptions.SORT_BY_VIEW_COUNT) {
-            selected = PRESET_LATEST;
-        } else if (mDurationOptions == SearchOptions.DURATION_OVER_20
-                && mUploadDateOptions == 0 && mTypeOptions == 0 && mFeatureOptions == 0) {
-            selected = PRESET_LONG;
-        } else if (mFeatureOptions == SearchOptions.FEATURE_4K
-                && mUploadDateOptions == 0 && mDurationOptions == 0 && mTypeOptions == 0) {
-            selected = PRESET_4K;
-        }
-
-        List<OptionItem> options = new ArrayList<>();
-        for (int[] pair : new int[][] {
-                {R.string.search_preset_all, PRESET_ALL},
-                {R.string.search_preset_latest, PRESET_LATEST},
-                {R.string.search_preset_long, PRESET_LONG},
-                {R.string.search_preset_4k, PRESET_4K}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> applyPreset(pair[1]), selected == pair[1]));
-        }
-        settingsPresenter.appendRadioCategory(
-                getContext().getString(R.string.search_preset_title), options);
-    }
-
-    private void applyPreset(int preset) {
-        SearchData data = SearchData.instance(getContext());
-        // Start from a clean slate so one scenario never stacks with a previous one.
-        mUploadDateOptions = 0;
-        mDurationOptions = 0;
-        mTypeOptions = 0;
-        mFeatureOptions = 0;
-        mSortingOptions = 0;
-        switch (preset) {
-            case PRESET_LATEST:
-                mUploadDateOptions = SearchOptions.UPLOAD_DATE_THIS_MONTH;
-                mSortingOptions = SearchOptions.SORT_BY_VIEW_COUNT;
-                break;
-            case PRESET_LONG:
-                mDurationOptions = SearchOptions.DURATION_OVER_20;
-                break;
-            case PRESET_4K:
-                mFeatureOptions = SearchOptions.FEATURE_4K;
-                break;
-            case PRESET_ALL:
-            default:
-                // "Everything": also reset engine tunables to the balanced defaults.
-                data.setCalibrationEnabled(true);
-                data.setCalibrationStrength(1); // STANDARD
-                data.setMultiConditionEnabled(true);
-                data.setSearchIntent(SearchIntents.Intent.BALANCED.code);
-                data.setSearchRankProfile(SearchRankProfile.Preset.BALANCED.code);
-                break;
-        }
-        loadSearchResult();
-    }
-
-    /** Layer 2 simple sort: native single sort in plain words, no gate/priority jargon. */
-    private void appendSortSimpleCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-        for (int[] pair : new int[][] {
-                {R.string.search_sort_relevance, 0},
-                {R.string.search_sort_views, SearchOptions.SORT_BY_VIEW_COUNT},
-                {R.string.search_sort_date, SearchOptions.SORT_BY_UPLOAD_DATE},
-                {R.string.search_sort_rating, SearchOptions.SORT_BY_RATING}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> {
-                        mSortingOptions = pair[1];
-                        loadSearchResult();
-                    },
-                    mSortingOptions == pair[1]));
-        }
-        settingsPresenter.appendRadioCategory(
-                getContext().getString(R.string.search_sort_simple), options);
-    }
-
-    /**
-     * FreshTube intent templates: one tap picks a complementary condition set and
-     * ranking goal instead of forcing the user to combine five filter categories.
-     * Only option presets are applied; the request count is unchanged.
-     */
+    /** FreshTube intent templates (advanced only, not in the main filter panel). */
     private void appendIntentCategory(AppDialogPresenter settingsPresenter) {
         SearchData data = SearchData.instance(getContext());
         int selected = SearchCalibration.getIntent(getContext()).code;
@@ -610,11 +517,6 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
             options.add(UiOptionItem.from(getContext().getString(intentLabelRes(intent)),
                     optionItem -> {
                         data.setSearchIntent(intent.code);
-                        int[] preset = SearchIntents.applyOptionPreset(
-                                intent, mSortingOptions, mUploadDateOptions, mDurationOptions);
-                        mSortingOptions = preset[0];
-                        mUploadDateOptions = preset[1];
-                        mDurationOptions = preset[2];
                         loadSearchResult();
                     },
                     selected == intent.code));
@@ -674,90 +576,6 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.search_calibration), options);
     }
 
-    private void appendFilterByDateCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.upload_date_any, 0},
-                {R.string.upload_date_last_hour, SearchOptions.UPLOAD_DATE_LAST_HOUR},
-                {R.string.upload_date_today, SearchOptions.UPLOAD_DATE_TODAY},
-                {R.string.upload_date_this_week, SearchOptions.UPLOAD_DATE_THIS_WEEK},
-                {R.string.upload_date_this_month, SearchOptions.UPLOAD_DATE_THIS_MONTH},
-                {R.string.upload_date_this_year, SearchOptions.UPLOAD_DATE_THIS_YEAR}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> {
-                        mUploadDateOptions = pair[1];
-                        loadSearchResult();
-                    },
-                    mUploadDateOptions == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.upload_date), options);
-    }
-
-    private void appendFilterByDurationCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.video_duration_any, 0},
-                {R.string.video_duration_under_4, SearchOptions.DURATION_UNDER_4},
-                {R.string.video_duration_between_4_20, SearchOptions.DURATION_BETWEEN_4_20},
-                {R.string.video_duration_over_20, SearchOptions.DURATION_OVER_20}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> {
-                        mDurationOptions = pair[1];
-                        loadSearchResult();
-                    },
-                    mDurationOptions == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.video_duration), options);
-    }
-
-    private void appendFilterByTypeCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.content_type_any, 0},
-                {R.string.content_type_video, SearchOptions.TYPE_VIDEO},
-                {R.string.content_type_channel, SearchOptions.TYPE_CHANNEL},
-                {R.string.content_type_playlist, SearchOptions.TYPE_PLAYLIST},
-                {R.string.content_type_movie, SearchOptions.TYPE_MOVIE}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> {
-                        mTypeOptions = pair[1];
-                        loadSearchResult();
-                    },
-                    mTypeOptions == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.content_type), options);
-    }
-
-    private void appendFilterByFeatureCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.video_feature_live, SearchOptions.FEATURE_LIVE},
-                {R.string.video_feature_4k, SearchOptions.FEATURE_4K},
-                {R.string.video_feature_hdr, SearchOptions.FEATURE_HDR}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> {
-                        mFeatureOptions = optionItem.isSelected() ? mFeatureOptions | pair[1] : mFeatureOptions & ~pair[1];
-                        loadSearchResult();
-                    },
-                    (mFeatureOptions & pair[1]) == pair[1]));
-        }
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.video_features), options);
-    }
-
-    /**
-     * Composable gate + priority ranking, replacing YouTube's mutually exclusive
-     * single sort. All four dimensions (relevance/views/rating/date) are queried
-     * in parallel within the existing 4-request cap and re-ranked locally by the
-     * selected profile's gates and priority order.
-     */
     private void appendSortByCategory(AppDialogPresenter settingsPresenter) {
         int current = SearchData.instance(getContext()).getSearchRankProfile();
         List<OptionItem> options = new ArrayList<>();
@@ -811,16 +629,29 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         }
     }
 
-    private List<String> constraintLabels(int userOptions) {
+    private List<String> constraintLabels() {
+        SearchData data = getSearchData();
         List<String> labels = new ArrayList<>();
-        for (CalibrationSummary.Constraint c : CalibrationSummary.activeConstraints(userOptions)) {
+        for (CalibrationSummary.Constraint c : CalibrationSummary.activeConstraintsFromPanel(
+                data.getFilterSubscriberTier(), data.getFilterDate(), data.getFilterDuration(),
+                data.getFilterType(), data.getFilterFeature())) {
             int res;
             switch (c) {
+                case SUBSCRIBERS:
+                    res = data.getFilterSubscriberTier() == SearchFilterState.SUB_100K
+                            ? R.string.filter_sub_100k : R.string.filter_sub_10k;
+                    break;
                 case TIME_WINDOW:
                     res = R.string.search_cal_constraint_time;
                     break;
                 case DURATION:
                     res = R.string.search_cal_constraint_duration;
+                    break;
+                case LONG_VIDEO:
+                    res = R.string.filter_type_long_video;
+                    break;
+                case SHORT_VIDEO:
+                    res = R.string.filter_type_short_video;
                     break;
                 case FEATURE_4K:
                     res = R.string.search_cal_constraint_4k;

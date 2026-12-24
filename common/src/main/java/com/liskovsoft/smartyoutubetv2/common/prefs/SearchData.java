@@ -30,6 +30,13 @@ public class SearchData {
     private boolean mIsMultiConditionEnabled;
     private int mSearchIntent; // 0=BALANCED, 1=LATEST_RELIABLE, 2=DIVERSE_VIEWS, 3=ALL_VERSIONS
     private int mSearchRankProfile; // 0=BALANCED, 1=QUALITY_FIRST, 2=POPULAR, 3=FRESH_FIRST, 4=CUSTOM
+    // Freshtube v34.13 visual filter panel (indices 17-22), flat 6 dimensions
+    private int mFilterSubscriberTier; // 0=any, 1=10K+, 2=100K+
+    private int mFilterDate;           // SearchFilterState.DATE_*
+    private int mFilterDuration;       // SearchFilterState.DUR_*
+    private int mFilterType;           // SearchFilterState.TYPE_*
+    private int mFilterFeature;        // SearchFilterState.FEAT_*
+    private int mFilterSort;           // SearchFilterState.SORT_*
 
     private SearchData(Context context) {
         mAppPrefs = AppPrefs.instance(context);
@@ -196,6 +203,60 @@ public class SearchData {
         persistData();
     }
 
+    public int getFilterSubscriberTier() {
+        return mFilterSubscriberTier;
+    }
+
+    public void setFilterSubscriberTier(int value) {
+        mFilterSubscriberTier = value;
+        persistData();
+    }
+
+    public int getFilterDate() {
+        return mFilterDate;
+    }
+
+    public void setFilterDate(int value) {
+        mFilterDate = value;
+        persistData();
+    }
+
+    public int getFilterDuration() {
+        return mFilterDuration;
+    }
+
+    public void setFilterDuration(int value) {
+        mFilterDuration = value;
+        persistData();
+    }
+
+    public int getFilterType() {
+        return mFilterType;
+    }
+
+    public void setFilterType(int value) {
+        mFilterType = value;
+        persistData();
+    }
+
+    public int getFilterFeature() {
+        return mFilterFeature;
+    }
+
+    public void setFilterFeature(int value) {
+        mFilterFeature = value;
+        persistData();
+    }
+
+    public int getFilterSort() {
+        return mFilterSort;
+    }
+
+    public void setFilterSort(int value) {
+        mFilterSort = value;
+        persistData();
+    }
+
     private void restoreData() {
         String data = mAppPrefs.getData(SEARCH_DATA);
 
@@ -222,6 +283,13 @@ public class SearchData {
         mIsMultiConditionEnabled = Helpers.parseBoolean(split, 14, true);
         mSearchIntent = Helpers.parseInt(split, 15, 0);
         mSearchRankProfile = Helpers.parseInt(split, 16, 0);
+        // v34.13 flat 6-dimension panel: default all "any"
+        mFilterSubscriberTier = Helpers.parseInt(split, 17, 0);
+        mFilterDate = Helpers.parseInt(split, 18, 0);
+        mFilterDuration = Helpers.parseInt(split, 19, 0);
+        mFilterType = Helpers.parseInt(split, 20, 0);
+        mFilterFeature = Helpers.parseInt(split, 21, 0);
+        mFilterSort = Helpers.parseInt(split, 22, 0);
     }
 
     private void persistData() {
@@ -231,6 +299,8 @@ public class SearchData {
                         mIsTrendingSearchesEnabled, mIsSearchHistoryDisabled, mIsPopularSearchesDisabled,
                         mIsKeyboardFixEnabled, mIsTypingCorrectionDisabled,
                         mIsCalibrationEnabled, mCalibrationStrength, mIsMultiConditionEnabled,
-                        mSearchIntent, mSearchRankProfile));
+                        mSearchIntent, mSearchRankProfile,
+                        mFilterSubscriberTier, mFilterDate, mFilterDuration,
+                        mFilterType, mFilterFeature, mFilterSort));
     }
 }

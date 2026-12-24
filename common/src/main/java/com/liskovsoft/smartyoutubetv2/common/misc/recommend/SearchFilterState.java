@@ -1,0 +1,255 @@
+package com.liskovsoft.smartyoutubetv2.common.misc.recommend;
+
+import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Freshtube v34.13 visual search filter panel model.
+ *
+ * <p>Six flat, non-nested dimensions shown directly under the search bar:
+ * <ol>
+ *   <li>Creator subscriber tier (local hard gate: any / 10K+ / 100K+)</li>
+ *   <li>Upload date</li>
+ *   <li>Duration</li>
+ *   <li>Type (video split into long / short; plus channel / playlist / movie)</li>
+ *   <li>Feature (live / 4K / HDR)</li>
+ *   <li>Sort</li>
+ * </ol>
+ *
+ * <p>Android-free and deterministic so the native option mapping, the local
+ * hard-gate derivation and the active-constraint labels are JVM-unit-testable.
+ * The two new local dimensions ({@link #subscriberTier} and long/short video
+ * form inside {@link #type}) do NOT consume {@link SearchOptions} bits because
+ * YouTube has no native parameter for them; they are enforced locally in
+ * {@link SearchResultRefiner} Step 0 as exact hard constraints.</p>
+ */
+public final class SearchFilterState {
+    // ---- Soft option codes (UI / persistence friendly, not bit masks) ----
+    public static final int ANY = 0;
+
+    // Creator subscriber tier (local hard gate)
+    public static final int SUB_ANY = 0;
+    public static final int SUB_10K = 1;
+    public static final int SUB_100K = 2;
+
+    // Date (maps to SearchOptions.UPLOAD_DATE_*)
+    public static final int DATE_ANY = 0;
+    public static final int DATE_HOUR = 1;
+    public static final int DATE_TODAY = 2;
+    public static final int DATE_WEEK = 3;
+    public static final int DATE_MONTH = 4;
+    public static final int DATE_YEAR = 5;
+
+    // Duration (maps to SearchOptions.DURATION_*)
+    public static final int DUR_ANY = 0;
+    public static final int DUR_UNDER_4 = 1;
+    public static final int DUR_4_20 = 2;
+    public static final int DUR_OVER_20 = 3;
+
+    // Type: video is split into long / short (flat, no nesting)
+    public static final int TYPE_ANY = 0;
+    public static final int TYPE_LONG_VIDEO = 1;
+    public static final int TYPE_SHORT_VIDEO = 2;
+    public static final int TYPE_CHANNEL = 3;
+    public static final int TYPE_PLAYLIST = 4;
+    public static final int TYPE_MOVIE = 5;
+
+    // Feature (flat, single-select to stay simple; YouTube's sp table supports combinations too)
+    public static final int FEAT_ANY = 0;
+    public static final int FEAT_LIVE = 1;
+    public static final int FEAT_4K = 2;
+    public static final int FEAT_HDR = 3;
+
+    // Sort (maps to SearchOptions.SORT_BY_*)
+    public static final int SORT_RELEVANCE = 0;
+    public static final int SORT_DATE = 1;
+    public static final int SORT_VIEWS = 2;
+    public static final int SORT_RATING = 3;
+
+    /** Dimension keys, stable order for the panel rows. */
+    public static final int DIM_SUBSCRIBERS = 0;
+    public static final int DIM_DATE = 1;
+    public static final int DIM_DURATION = 2;
+    public static final int DIM_TYPE = 3;
+    public static final int DIM_FEATURE = 4;
+    public static final int DIM_SORT = 5;
+    public static final int DIM_COUNT = 6;
+
+    /** Local hard-gate threshold derived from {@link #subscriberTier}; 0 = no gate. */
+    public static long minSubscriberCount(int subscriberTier) {
+        switch (subscriberTier) {
+            case SUB_10K:
+                return 10_000L;
+            case SUB_100K:
+                return 100_000L;
+            case SUB_ANY:
+            default:
+                return 0L;
+        }
+    }
+
+    /** Local video form derived from {@link #type}; 0 = any, 1 = long, 2 = short. */
+    public static int videoForm(int type) {
+        if (type == TYPE_LONG_VIDEO) {
+            return 1;
+        }
+        if (type == TYPE_SHORT_VIDEO) {
+            return 2;
+        }
+        return 0;
+    }
+
+    /** Map the flat panel selections to the native {@link SearchOptions} mask. */
+    public static int toNativeOptions(int date, int duration, int type, int feature, int sort) {
+        int opts = 0;
+        switch (date) {
+            case DATE_HOUR:
+                opts |= SearchOptions.UPLOAD_DATE_LAST_HOUR;
+                break;
+            case DATE_TODAY:
+                opts |= SearchOptions.UPLOAD_DATE_TODAY;
+                break;
+            case DATE_WEEK:
+                opts |= SearchOptions.UPLOAD_DATE_THIS_WEEK;
+                break;
+            case DATE_MONTH:
+                opts |= SearchOptions.UPLOAD_DATE_THIS_MONTH;
+                break;
+            case DATE_YEAR:
+                opts |= SearchOptions.UPLOAD_DATE_THIS_YEAR;
+                break;
+            default:
+                break;
+        }
+        switch (duration) {
+            case DUR_UNDER_4:
+                opts |= SearchOptions.DURATION_UNDER_4;
+                break;
+            case DUR_4_20:
+                opts |= SearchOptions.DURATION_BETWEEN_4_20;
+                break;
+            case DUR_OVER_20:
+                opts |= SearchOptions.DURATION_OVER_20;
+                break;
+            default:
+                break;
+        }
+        // Long/short video are local hard gates; native TYPE_VIDEO is used as the
+        // recall pool for both so Shorts and standard videos both enter the pool.
+        switch (type) {
+            case TYPE_LONG_VIDEO:
+            case TYPE_SHORT_VIDEO:
+                opts |= SearchOptions.TYPE_VIDEO;
+                break;
+            case TYPE_CHANNEL:
+                opts |= SearchOptions.TYPE_CHANNEL;
+                break;
+            case TYPE_PLAYLIST:
+                opts |= SearchOptions.TYPE_PLAYLIST;
+                break;
+            case TYPE_MOVIE:
+                opts |= SearchOptions.TYPE_MOVIE;
+                break;
+            default:
+                break;
+        }
+        switch (feature) {
+            case FEAT_LIVE:
+                opts |= SearchOptions.FEATURE_LIVE;
+                break;
+            case FEAT_4K:
+                opts |= SearchOptions.FEATURE_4K;
+                break;
+            case FEAT_HDR:
+                opts |= SearchOptions.FEATURE_HDR;
+                break;
+            default:
+                break;
+        }
+        switch (sort) {
+            case SORT_DATE:
+                opts |= SearchOptions.SORT_BY_UPLOAD_DATE;
+                break;
+            case SORT_VIEWS:
+                opts |= SearchOptions.SORT_BY_VIEW_COUNT;
+                break;
+            case SORT_RATING:
+                opts |= SearchOptions.SORT_BY_RATING;
+                break;
+            default:
+                break;
+        }
+        return opts;
+    }
+
+    /** Ordered list of non-default dimension keys, for the transparency line. */
+    public static List<Integer> activeDimensions(int subscriberTier, int date, int duration,
+                                                 int type, int feature, int sort) {
+        List<Integer> out = new ArrayList<>();
+        if (subscriberTier != SUB_ANY) {
+            out.add(DIM_SUBSCRIBERS);
+        }
+        if (date != DATE_ANY) {
+            out.add(DIM_DATE);
+        }
+        if (duration != DUR_ANY) {
+            out.add(DIM_DURATION);
+        }
+        if (type != TYPE_ANY) {
+            out.add(DIM_TYPE);
+        }
+        if (feature != FEAT_ANY) {
+            out.add(DIM_FEATURE);
+        }
+        if (sort != SORT_RELEVANCE) {
+            out.add(DIM_SORT);
+        }
+        return out;
+    }
+
+    /** Parse a localized subscriber count string into an absolute number, -1 if unknown. */
+    public static long parseSubscriberCount(String text) {
+        if (text == null) {
+            return -1;
+        }
+        String s = text.toLowerCase(java.util.Locale.ROOT).trim();
+        if (s.isEmpty()) {
+            return -1;
+        }
+        // Hidden subscriber counts ("隐藏订阅人数" / "Subscriber count hidden").
+        if (s.contains("hidden") || s.contains("隐藏") || s.contains("不公开")) {
+            return -1;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d+(?:[.,]\\d+)?)\\s*([kKmMbB万亿億千만억]|million|thousand|billion)?")
+                .matcher(s);
+        while (m.find()) {
+            String raw = m.group(1).replace(",", "");
+            double num;
+            try {
+                num = Double.parseDouble(raw);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            String unit = m.group(2) == null ? "" : m.group(2).toLowerCase(java.util.Locale.ROOT);
+            if ("k".equals(unit) || "千".equals(unit) || "천".equals(unit) || "thousand".equals(unit)) {
+                num *= 1_000;
+            } else if ("m".equals(unit) || "million".equals(unit)) {
+                num *= 1_000_000;
+            } else if ("万".equals(unit) || "만".equals(unit)) {
+                num *= 10_000;
+            } else if ("亿".equals(unit) || "億".equals(unit) || "억".equals(unit)) {
+                num *= 100_000_000;
+            } else if ("b".equals(unit) || "billion".equals(unit)) {
+                num *= 1_000_000_000;
+            }
+            return num > 0 ? (long) num : -1;
+        }
+        return -1;
+    }
+
+    private SearchFilterState() {
+    }
+}

@@ -18,8 +18,11 @@ import java.util.List;
 public final class CalibrationSummary {
     /** Explicit hard constraints the user selected in the search settings. */
     public enum Constraint {
+        SUBSCRIBERS,
         TIME_WINDOW,
         DURATION,
+        LONG_VIDEO,
+        SHORT_VIDEO,
         FEATURE_4K,
         LIVE,
         HDR
@@ -52,6 +55,37 @@ public final class CalibrationSummary {
             out.add(Constraint.LIVE);
         }
         if ((userOptions & SearchOptions.FEATURE_HDR) != 0) {
+            out.add(Constraint.HDR);
+        }
+        return out;
+    }
+
+    /**
+     * v34.13: derive active constraints from the flat 6-dimension panel state.
+     * Order: creator gate, time, duration, form, features.
+     */
+    public static List<Constraint> activeConstraintsFromPanel(int subscriberTier, int date,
+                                                              int duration, int type, int feature) {
+        List<Constraint> out = new ArrayList<>();
+        if (subscriberTier != SearchFilterState.SUB_ANY) {
+            out.add(Constraint.SUBSCRIBERS);
+        }
+        if (date != SearchFilterState.DATE_ANY) {
+            out.add(Constraint.TIME_WINDOW);
+        }
+        if (duration != SearchFilterState.DUR_ANY) {
+            out.add(Constraint.DURATION);
+        }
+        if (type == SearchFilterState.TYPE_LONG_VIDEO) {
+            out.add(Constraint.LONG_VIDEO);
+        } else if (type == SearchFilterState.TYPE_SHORT_VIDEO) {
+            out.add(Constraint.SHORT_VIDEO);
+        }
+        if (feature == SearchFilterState.FEAT_4K) {
+            out.add(Constraint.FEATURE_4K);
+        } else if (feature == SearchFilterState.FEAT_LIVE) {
+            out.add(Constraint.LIVE);
+        } else if (feature == SearchFilterState.FEAT_HDR) {
             out.add(Constraint.HDR);
         }
         return out;

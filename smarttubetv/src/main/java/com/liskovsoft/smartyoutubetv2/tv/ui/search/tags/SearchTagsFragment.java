@@ -26,6 +26,7 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.base.OnItemLongPressedListener;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
+import com.liskovsoft.smartyoutubetv2.tv.ui.search.filter.FilterOption;
 import com.liskovsoft.smartyoutubetv2.tv.ui.search.tags.vineyard.SearchTagsFragmentBase;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
@@ -236,7 +237,13 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
 
     @Override
     protected void onItemViewClicked(Object item) {
-        if (item instanceof Video) {
+        if (item instanceof FilterOption) {
+            FilterOption opt = (FilterOption) item;
+            if (!opt.isLabel) {
+                updateFilterSelection(opt.dimension, opt.code);
+                mSearchPresenter.onFilterOptionSelected(opt.dimension, opt.code);
+            }
+        } else if (item instanceof Video) {
             mSearchPresenter.onVideoItemClicked((Video) item);
         } else if (item instanceof Tag) {
             startSearch(((Tag) item).tag, false);

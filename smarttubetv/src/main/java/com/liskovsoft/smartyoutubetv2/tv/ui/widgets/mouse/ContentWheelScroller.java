@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.mouse;
 
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.View;
 
 import androidx.leanback.widget.BaseGridView;
 import androidx.recyclerview.widget.RecyclerView;
@@ -81,15 +82,19 @@ public final class ContentWheelScroller {
 
             int current = grid.getSelectedPosition();
             int max = itemCount(grid) - 1;
-            int next = WheelScrollMapper.nextPosition(current, dir, max);
+            // One notch = one ROW (same column, next/previous row), exactly what
+            // the remote's DPAD_UP/DOWN does. Use Leanback's own focusSearch so
+            // column count, row spans and boundaries are all handled by the
+            // framework instead of guessing position +/- 1.
+            int next = nextRowPosition(grid, current, dir, max);
 
             if (DEBUG) {
                 Log.d(TAG, "%s wheel dir=%d vscroll=%.2f x=%.0f y=%.0f focus %d->%d (max=%d)",
                         label, dir, vscroll, event.getX(), event.getY(), current, next, max);
             }
 
-            if (next == current) {
-                // Already at a boundary: consume, no bounce, no bubble to Back.
+            if (next < 0 || next == current) {
+                // No next row (boundary / not laid out yet): consume only.
                 return true;
             }
 
@@ -112,5 +117,73 @@ public final class ContentWheelScroller {
     private static int itemCount(BaseGridView grid) {
         RecyclerView.Adapter<?> adapter = grid.getAdapter();
         return adapter == null ? 0 : adapter.getItemCount();
+    }
+
+    /** BaseGridView is a RecyclerView; findViewByPosition lives on the LayoutManager. */
+    private static View findViewByPosition(BaseGridView grid, int position) {
+        RecyclerView.LayoutManager lm = grid.getLayoutManager();
+        return lm == null ? null : lm.findViewByPosition(position);
+    }
+
+    /**
+     * Resolve the position of the same-column item one row up/down.
+     *
+     * <p>Primary path: Leanback's own {@code focusSearch(selectedView, FOCUS_DOWN/UP)}
+     * — this is the exact code the remote's DPAD_UP/DOWN uses, so it knows the
+     * real column count, handles row spans and refuses to cross boundaries.</p>
+     *
+     * <p>Fallback: if the next row isn't laid out yet (focusSearch returns null or
+     * a non-grid view), step by the grid's column count. If even that can't be
+     * determined, return -1 and the caller simply consumes the event.</p>
+     *
+     * @return target adapter position, or -1 if there is no valid next row
+     */
+    private static int nextRowPosition(BaseGridView grid, int current, int dir, int max) {
+        if (current < 0 || max <= 0) {
+            return -1;
+        }
+
+        int searchDir = dir > 0 ? View.FOCUS_DOWN : View.FOCUS_UP;
+        View selected = findViewByPosition(grid, current);
+        View target = selected != null ? grid.focusSearch(selected, searchDir) : null;
+
+        if (target != null && target != selected && grid.indexOfChild(target) >= 0) {
+            int pos = grid.getChildAdapterPosition(target);
+            if (pos != RecyclerView.NO_POSITION) {
+                return WheelScrollMapper.clampPosition(pos, max);
+            }
+        }
+
+        // Fallback: when the next row isn't laid out yet, step by the number of
+        // items sharing the selected item's top edge (i.e. the visible columns).
+        int columns = visibleColumnCount(grid, current);
+        if (columns > 0) {
+            int stepped = current + dir * columns;
+            if (stepped >= 0 && stepped <= max) {
+                return stepped;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Infer column count from already-laid-out children: count the items whose
+     * top edge matches the selected item's top edge. Avoids touching Leanback's
+     * package-private GridLayoutManager. Returns 0 when it can't be determined.
+     */
+    private static int visibleColumnCount(BaseGridView grid, int current) {
+        View anchor = findViewByPosition(grid, current);
+        if (anchor == null) {
+            return 0;
+        }
+        int anchorTop = anchor.getTop();
+        int count = 0;
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            if (child != null && Math.abs(child.getTop() - anchorTop) < 4) {
+                count++;
+            }
+        }
+        return count;
     }
 }

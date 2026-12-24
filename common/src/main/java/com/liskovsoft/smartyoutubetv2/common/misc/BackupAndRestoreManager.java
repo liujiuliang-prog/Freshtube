@@ -65,28 +65,8 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         }
 
         File externalDir = getExternalStorageDirectory();
-        // Main backup dir
+        // Main backup dir (Freshtube: only own package, never scan other apps' backup dirs)
         mBackupDirs.add(createBackupDir(new File(externalDir, String.format("data/%s", mContext.getPackageName()))));
-
-        File dataDir = new File(externalDir, "data");
-
-        if (!dataDir.exists()) {
-            dataDir.mkdirs();
-        }
-
-        File[] appDirs = dataDir.listFiles();
-
-        if (appDirs == null) {
-            return;
-        }
-
-        // Fallback dirs: in case multiple app flavors installed
-        for (File appDir : appDirs) {
-            File backupDir = createBackupDir(appDir);
-            if (!mBackupDirs.contains(backupDir)) {
-                mBackupDirs.add(backupDir);
-            }
-        }
     }
 
     private File createBackupDir(File appDir) {
@@ -386,7 +366,7 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         File mediaDir = getExternalStorageDirectory();
         File dataDir = new File(mediaDir, "data");
         if (dataDir.exists()) {
-            File zipFile = new File(mediaDir,  "SmartTubeBackup.zip");
+            File zipFile = new File(mediaDir,  "FreshtubeBackup.zip");
             ZipHelper2.zipDirectory(dataDir, zipFile);
         }
     }

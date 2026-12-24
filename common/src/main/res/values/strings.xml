@@ -847,4 +847,20 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <string name="search_calibration">Search calibration</string>
+    <string name="search_calibration_off">Off (native)</string>
+    <string name="search_calibration_rank_only">Reorder only</string>
+    <string name="search_calibration_standard">Standard</string>
+    <string name="search_calibration_strict">Strict</string>
+    <string name="search_multi_condition">Multi-condition search</string>
+    <string name="search_intent">Search intent</string>
+    <string name="search_intent_balanced">Balanced (my filters)</string>
+    <string name="search_intent_latest_reliable">Latest &amp; on-topic</string>
+    <string name="search_intent_diverse_views">Different perspectives</string>
+    <string name="search_intent_all_versions">All versions of a work</string>
+    <string name="search_rank_profile">Sorting (composable)</string>
+    <string name="search_rank_balanced">Balanced (relevance &gt; views &gt; rating &gt; new)</string>
+    <string name="search_rank_quality">Quality first (relevance + rating gate)</string>
+    <string name="search_rank_popular">Popular first (relevance + views gate)</string>
+    <string name="search_rank_fresh">Fresh first (new + relevance gate)</string>
 </resources>

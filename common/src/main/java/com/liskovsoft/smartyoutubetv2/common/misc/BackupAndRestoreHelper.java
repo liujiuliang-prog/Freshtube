@@ -24,7 +24,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 public class BackupAndRestoreHelper implements OnResult {
-    public static final String BACKUP_FOLDER_NAME = "SmartTubeBackup";
+    // Freshtube: isolated backup folder (never share SmartTube's folder)
+    public static final String BACKUP_FOLDER_NAME = "FreshtubeBackup";
     private static final int REQ_PICK_FILES = 1001;
     private final Context mContext;
     private Runnable mOnSuccess;

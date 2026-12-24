@@ -843,4 +843,20 @@
     <string name="preferred_languages_manage">看得懂的语言</string>
     <string name="subtitle_languages_desc">字幕语言（可多选），默认跟随上方界面语言+视频语言，用于判断字幕轨</string>
     <string name="subtitle_languages_manage">看得懂的字幕语言</string>
+    <string name="search_calibration">搜索校准</string>
+    <string name="search_calibration_off">关闭（原生）</string>
+    <string name="search_calibration_rank_only">仅重排</string>
+    <string name="search_calibration_standard">标准</string>
+    <string name="search_calibration_strict">严格</string>
+    <string name="search_multi_condition">多条件重组搜索</string>
+    <string name="search_intent">搜索意图</string>
+    <string name="search_intent_balanced">综合校准（保留我的筛选）</string>
+    <string name="search_intent_latest_reliable">找最新且靠谱</string>
+    <string name="search_intent_diverse_views">看不同视角</string>
+    <string name="search_intent_all_versions">找作品的所有版本</string>
+    <string name="search_rank_profile">组合排序（门槛 + 优先级）</string>
+    <string name="search_rank_balanced">综合均衡（相关 &gt; 观看 &gt; 评价 &gt; 新）</string>
+    <string name="search_rank_quality">口碑优先（相关门槛 + 评价优先）</string>
+    <string name="search_rank_popular">热门优先（相关门槛 + 观看优先）</string>
+    <string name="search_rank_fresh">最新优先（时间门槛 + 相关优先）</string>
 </resources>

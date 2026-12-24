@@ -48,7 +48,9 @@ import java.util.Set;
  *      e.g. football + highlights — without dropping league / World Cup videos
  *  4. Drop videos from subscribed channels (regular + grouped subscriptions)
  *  5. Global video-id de-duplication across all rows
- *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed
+ *  6. Cap each channel to at most MAX_CHANNEL_PER_HOME videos across the whole home feed,
+ *     keyed by channelId AND by channel display name (author) so a channel with a
+ *     missing channelId or several channel ids sharing one author can't flood the feed
  *
  * P1 rule (added on top, purely local):
  *  7. Cross-channel semantic de-dup: cap each offline-tagged topic to at most
@@ -302,13 +304,17 @@ public class HomeFeedFilter {
             seenVideoIds.add(videoId);
         }
 
-        // Rule 6: channel frequency cap
-        if (!Helpers.allNulls(channelId)) {
-            int count = channelCounts.containsKey(channelId) ? channelCounts.get(channelId) : 0;
-            if (count >= MAX_CHANNEL_PER_HOME) {
-                return true;
-            }
-            channelCounts.put(channelId, count + 1);
+        // Rule 6: channel frequency cap.
+        // Cap by BOTH channelId and the channel display name (author), so a single
+        // visible channel can't flood the home feed via (a) a missing channelId,
+        // which is common in music/recommendation rows, or (b) several channel ids
+        // that share the same author (official/VEVO/regional duplicates). Each
+        // video counts once against every known identity; hitting the cap on any
+        // one of them drops the item. Rule 7's topic de-dup can't serve as a
+        // fallback here because the shipped channel_topics.txt is an empty
+        // template (v34.5+), so its table is disabled at runtime.
+        if (applyChannelCap(channelCounts, channelId, author)) {
+            return true;
         }
 
         // Rule 7: cross-channel topic frequency cap (P1 semantic de-dup).
@@ -399,6 +405,59 @@ public class HomeFeedFilter {
             }
         }
         return false;
+    }
+
+    /**
+     * Channel frequency cap core. Package-visible for pure-JVM unit tests.
+     *
+     * Counts a video against two independent identities — channelId and channel
+     * display name (author) — and returns true (drop) as soon as either identity
+     * has already reached {@link #MAX_CHANNEL_PER_HOME}. A slot is consumed on
+     * both identities only after both checks pass, so a dropped item never burns
+     * another identity's quota.
+     *
+     * @param counts    shared counters across the whole home feed (mutated on keep)
+     * @param channelId may be null/blank (common in music recommendation rows)
+     * @param author    channel display name, may be null/blank
+     * @return true if the item should be dropped by the channel cap
+     */
+    static boolean applyChannelCap(Map<String, Integer> counts, String channelId, String author) {
+        if (counts == null) {
+            return false;
+        }
+        String authorKey = authorKey(author);
+        int channelCount = !Helpers.allNulls(channelId)
+                ? (counts.containsKey(channelId) ? counts.get(channelId) : 0) : -1;
+        int authorCount = authorKey != null
+                ? (counts.containsKey(authorKey) ? counts.get(authorKey) : 0) : -1;
+        if ((channelCount >= MAX_CHANNEL_PER_HOME) || (authorCount >= MAX_CHANNEL_PER_HOME)) {
+            return true;
+        }
+        if (channelCount >= 0) {
+            counts.put(channelId, channelCount + 1);
+        }
+        if (authorCount >= 0) {
+            counts.put(authorKey, authorCount + 1);
+        }
+        return false;
+    }
+
+    /**
+     * Build a frequency-cap key from the channel display name. Prefixed so it can
+     * never collide with a raw channelId key in the same map. Normalizes case and
+     * surrounding whitespace so "Utada Hikaru" / "UTADA HIKARU" count as one channel.
+     * Returns null when the author is missing/blank, in which case only the
+     * channelId dimension is applied.
+     */
+    private static String authorKey(String author) {
+        if (author == null) {
+            return null;
+        }
+        String normalized = author.trim();
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        return "author:" + normalized.toLowerCase();
     }
 
     private static Set<String> collectWatchedIds(Context context) {

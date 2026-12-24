@@ -126,6 +126,29 @@ public class VideoGroup {
         return videoGroup;
     }
 
+    /**
+     * FreshTube search calibration: build a VideoGroup from an explicitly ordered
+     * list of MediaItems while keeping {@code mediaGroup} as the continuation anchor
+     * (so {@code continueGroupObserve} pagination still has its nextPageKey).
+     */
+    public static VideoGroup from(MediaGroup mediaGroup, List<MediaItem> items) {
+        VideoGroup videoGroup = new VideoGroup();
+        videoGroup.mSection = null;
+        videoGroup.mPosition = -1;
+        videoGroup.mMediaGroup = mediaGroup;
+        videoGroup.mTitle = mediaGroup != null && mediaGroup.getTitle() != null ? mediaGroup.getTitle() : null;
+        videoGroup.mId = videoGroup.hashCode();
+        videoGroup.mVideos = new ArrayList<>();
+
+        if (items != null) {
+            for (MediaItem item : items) {
+                Video video = Video.from(item);
+                videoGroup.add(video);
+            }
+        }
+        return videoGroup;
+    }
+
     public static VideoGroup from(VideoGroup baseGroup, MediaGroup mediaGroup) {
         baseGroup.mMediaGroup = mediaGroup;
 

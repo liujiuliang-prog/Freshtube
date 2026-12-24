@@ -3,8 +3,11 @@ package com.liskovsoft.smartyoutubetv2.common.utils;
 import android.content.Context;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -103,6 +106,11 @@ public class SimpleEditDialog {
 
         try {
             configDialog.show();
+            // Freshtube: when launched from the translucent settings Activity, the input dialog
+            // can inherit an offset gravity/window position and appear to the right, partly
+            // hidden behind the settings detail pane. Explicitly center it on the screen so the
+            // whole edit field stays visible above the sidebar.
+            centerOnScreen(configDialog);
         } catch (RuntimeException e) {
             // BadTokenException: Unable to add window -- token null is not for an application
             // RuntimeException: InputChannel is not initialized
@@ -130,5 +138,25 @@ public class SimpleEditDialog {
         configDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener((view) -> configDialog.dismiss());
 
         //editField.setNextFocusDownId(configDialog.getButton(AlertDialog.BUTTON_POSITIVE).getId()); // OK button
+    }
+
+    /**
+     * Pin the dialog window to the real screen center.
+     * A dialog hosted by the translucent settings Activity may inherit a right-offset position
+     * from the parent window, so the edit field ends up clipped by / behind the detail pane.
+     * Resetting gravity + x/y and enabling FLAG_LAYOUT_IN_SCREEN makes it independent of the
+     * host window's insets and always fully visible.
+     */
+    private static void centerOnScreen(AlertDialog dialog) {
+        Window window = dialog.getWindow();
+        if (window == null) {
+            return;
+        }
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.gravity = Gravity.CENTER;
+        lp.x = 0;
+        lp.y = 0;
+        lp.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        window.setAttributes(lp);
     }
 }

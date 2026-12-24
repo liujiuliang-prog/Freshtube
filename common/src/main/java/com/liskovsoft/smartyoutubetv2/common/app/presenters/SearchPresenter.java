@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
@@ -17,17 +18,28 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.VideoActionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMenuPresenter.VideoMenuCallback;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SearchView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchCalibration;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchIntents;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchRankProfile;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.SearchResultRefiner;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
+import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
+import io.reactivex.schedulers.Schedulers;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class SearchPresenter extends BasePresenter<SearchView> implements VideoGroupPresenter {
     private static final String TAG = SearchPresenter.class.getSimpleName();
@@ -114,7 +126,29 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
             return;
         }
 
-        VideoMenuPresenter.instance(getContext()).showMenu(item);
+        // Freshtube: negative feedback loop for search. Persisted blocks are written by
+        // VideoMenuPresenter into the shared Blocked*Data tables (consumed by both
+        // SearchCalibration and HomeFeedFilter); here we apply the immediate UI reaction.
+        VideoMenuPresenter.instance(getContext()).showMenu(item, (videoItem, action) -> {
+            if (getView() == null || videoItem == null) {
+                return;
+            }
+            if (action == VideoMenuCallback.ACTION_REMOVE ||
+                action == VideoMenuCallback.ACTION_REMOVE_AUTHOR) {
+                VideoGroup removal = VideoGroup.from(Collections.singletonList(videoItem));
+                removal.setAction(action == VideoMenuCallback.ACTION_REMOVE_AUTHOR
+                        ? VideoGroup.ACTION_REMOVE_AUTHOR
+                        : VideoGroup.ACTION_REMOVE);
+                Log.d(TAG, "Search feedback: remove %s (author=%s, action=%d)",
+                        videoItem.videoId, videoItem.getAuthor(), action);
+                getView().updateSearch(removal);
+            } else if (action == VideoMenuCallback.ACTION_RECALIBRATE) {
+                // Re-run the calibration with the updated local preferences so new
+                // BLOCK/BOOST rules reshape the current result list right away.
+                Log.d(TAG, "Search feedback: recalibrate '%s'", mSearchText);
+                loadSearchResult(mSearchText);
+            }
+        });
     }
 
     public void onTagLongClicked(Tag item) {
@@ -180,35 +214,103 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         loadSearchResult(searchText);
     }
 
+    private int currentSearchOptions() {
+        return mUploadDateOptions | mDurationOptions | mTypeOptions | mFeatureOptions | mSortingOptions;
+    }
+
+    /**
+     * FreshTube search calibration: one user input -> multiple native condition
+     * queries (union) -> local verify & re-rank -> single display update.
+     *
+     * <p>YouTube still does the "finding"; FreshTube does the "calibrating":
+     * dedupe, strict real-time window, keyword hit check, shared ranking kernel,
+     * per-channel cap, and never-blank fallback (only banned terms yield blank).
+     * Each condition group degrades independently so a single 429/403 never kills
+     * the whole search.</p>
+     */
     private void loadSearchResult(String searchText) {
         Log.d(TAG, "Start search for '%s'", searchText);
 
         disposeActions();
         getView().showProgressBar(true);
-
-        ContentService contentService = getContentService();
-
         getView().clearSearch();
 
-        mLoadAction = contentService.getSearchObserve(searchText,
-                mUploadDateOptions | mDurationOptions | mTypeOptions | mFeatureOptions | mSortingOptions)
+        ContentService contentService = getContentService();
+        int userOptions = currentSearchOptions();
+        SearchIntents.Intent intent = SearchCalibration.getIntent(getContext());
+        SearchRankProfile.Config profile = SearchCalibration.getRankProfile(getContext());
+        boolean multi = SearchCalibration.isMultiConditionEnabled(getContext());
+        int[] optionMatrix = multi
+                ? SearchCalibration.buildConditionMatrix(userOptions, intent, profile)
+                : new int[]{userOptions};
+
+        // Tag every native response with the option mask that produced it, so the
+        // calibration engine knows which sort dimension each rank belongs to.
+        List<Observable<SearchCalibration.TaggedGroup>> queries = new ArrayList<>();
+        for (int options : optionMatrix) {
+            final int opts = options;
+            queries.add(contentService.getSearchObserve(searchText, opts)
+                    .map(groups -> new SearchCalibration.TaggedGroup(opts, groups))
+                    .subscribeOn(Schedulers.io())
+                    .onErrorResumeNext(Observable.<SearchCalibration.TaggedGroup>empty()));
+        }
+
+        final long startedAt = System.currentTimeMillis();
+        mLoadAction = Observable.merge(queries)
+                .toList()
                 .subscribe(
-                        mediaGroups -> {
-                            Log.d(TAG, "Receiving results for '%s'", searchText);
-                            for (MediaGroup mediaGroup : mediaGroups) {
-                                VideoGroup group = VideoGroup.from(mediaGroup);
+                        tagged -> {
+                            try {
+                                if (getView() == null) {
+                                    return;
+                                }
+                                boolean anyData = false;
+                                for (SearchCalibration.TaggedGroup t : tagged) {
+                                    if (t != null && t.groups != null && !t.groups.isEmpty()) {
+                                        anyData = true;
+                                        break;
+                                    }
+                                }
+                                if (!anyData) {
+                                    return;
+                                }
+
+                                SearchCalibration.CalibratedResult calibrated = SearchCalibration.calibrateTagged(
+                                        getContext(), searchText, tagged, userOptions, intent, profile);
+
+                                Log.d(TAG, "Search '%s': intent=%s rankProfile=%s conditions=%d raw=%d -> %d, strength=%s, fallback=%s, %dms",
+                                        searchText, intent, SearchRankProfile.describe(profile),
+                                        optionMatrix.length, calibrated.rawCount,
+                                        calibrated.items.size(), calibrated.appliedStrength,
+                                        calibrated.fellBack, System.currentTimeMillis() - startedAt);
+
+                                if (calibrated.bannedQuery) {
+                                    return;
+                                }
+                                if (calibrated.items.isEmpty()) {
+                                    // Precision over padding: no candidate provably matched the
+                                    // user's explicit filters. Stay honest instead of injecting
+                                    // off-window / off-keyword items to avoid a blank list.
+                                    Log.w(TAG, "Search '%s': no exact match under user constraints (intent=%s, conditions=%d)",
+                                            searchText, intent, optionMatrix.length);
+                                    return;
+                                }
+                                if (calibrated.anchor == null) {
+                                    return;
+                                }
+
+                                VideoGroup group = VideoGroup.from(calibrated.anchor, calibrated.items);
                                 startPlayFirstVideo(group);
                                 getView().updateSearch(group);
                                 mBrowseProcessor.process(group);
+                            } finally {
+                                if (getView() != null) {
+                                    getView().showProgressBar(false);
+                                }
                             }
                         },
                         error -> {
                             Log.e(TAG, "loadSearchData error: %s", error.getMessage());
-                            if (getView() != null) {
-                                getView().showProgressBar(false);
-                            }
-                        },
-                        () -> {
                             if (getView() != null) {
                                 getView().showProgressBar(false);
                             }
@@ -236,7 +338,30 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         mScrollAction = contentService.continueGroupObserve(mediaGroup)
                 .subscribe(
                         continueMediaGroup -> {
-                            VideoGroup newGroup = VideoGroup.from(group, continueMediaGroup);
+                            // FreshTube: calibrate continuation pages too, so scrolling
+                            // doesn't reintroduce duplicates, blocked or off-window items.
+                            Set<String> existing = new HashSet<>();
+                            for (Video v : group.getVideos()) {
+                                if (v.videoId != null) {
+                                    existing.add(v.videoId);
+                                }
+                            }
+                            SearchCalibration.CalibratedResult cal = SearchCalibration.calibrate(
+                                    getContext(), mSearchText,
+                                    Collections.singletonList(continueMediaGroup), currentSearchOptions(),
+                                    SearchCalibration.getIntent(getContext()));
+                            List<MediaItem> fresh = new ArrayList<>();
+                            if (!cal.bannedQuery) {
+                                for (MediaItem item : cal.items) {
+                                    String id = item.getVideoId();
+                                    if (id != null && !existing.add(id)) {
+                                        continue;
+                                    }
+                                    fresh.add(item);
+                                }
+                            }
+                            VideoGroup newGroup = VideoGroup.from(group,
+                                    VideoGroup.from(continueMediaGroup, fresh));
                             getView().updateSearch(newGroup);
                             mBrowseProcessor.process(newGroup);
                         },
@@ -332,13 +457,93 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     private void showSettingsDialog() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        appendIntentCategory(settingsPresenter);
         appendFilterByDateCategory(settingsPresenter);
         appendFilterByDurationCategory(settingsPresenter);
         appendFilterByTypeCategory(settingsPresenter);
         appendFilterByFeatureCategory(settingsPresenter);
         appendSortByCategory(settingsPresenter);
+        appendCalibrationCategory(settingsPresenter);
+        appendMultiConditionCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_search));
+    }
+
+    /**
+     * FreshTube intent templates: one tap picks a complementary condition set and
+     * ranking goal instead of forcing the user to combine five filter categories.
+     * Only option presets are applied; the request count is unchanged.
+     */
+    private void appendIntentCategory(AppDialogPresenter settingsPresenter) {
+        SearchData data = SearchData.instance(getContext());
+        int selected = SearchCalibration.getIntent(getContext()).code;
+        List<OptionItem> options = new ArrayList<>();
+        for (SearchIntents.Intent intent : SearchIntents.Intent.values()) {
+            options.add(UiOptionItem.from(getContext().getString(intentLabelRes(intent)),
+                    optionItem -> {
+                        data.setSearchIntent(intent.code);
+                        int[] preset = SearchIntents.applyOptionPreset(
+                                intent, mSortingOptions, mUploadDateOptions, mDurationOptions);
+                        mSortingOptions = preset[0];
+                        mUploadDateOptions = preset[1];
+                        mDurationOptions = preset[2];
+                        loadSearchResult();
+                    },
+                    selected == intent.code));
+        }
+        settingsPresenter.appendRadioCategory(
+                getContext().getString(R.string.search_intent), options);
+    }
+
+    private static int intentLabelRes(SearchIntents.Intent intent) {
+        switch (intent) {
+            case LATEST_RELIABLE:
+                return R.string.search_intent_latest_reliable;
+            case DIVERSE_VIEWS:
+                return R.string.search_intent_diverse_views;
+            case ALL_VERSIONS:
+                return R.string.search_intent_all_versions;
+            case BALANCED:
+            default:
+                return R.string.search_intent_balanced;
+        }
+    }
+
+    /** FreshTube search calibration strength (also allows A/B against native search). */
+    private void appendCalibrationCategory(AppDialogPresenter settingsPresenter) {
+        SearchData data = SearchData.instance(getContext());
+        int selected = !data.isCalibrationEnabled() ? 0 : data.getCalibrationStrength() + 1;
+        List<OptionItem> options = new ArrayList<>();
+        for (int[] pair : new int[][] {
+                {R.string.search_calibration_off, 0},
+                {R.string.search_calibration_rank_only, 1},
+                {R.string.search_calibration_standard, 2},
+                {R.string.search_calibration_strict, 3}}) {
+            options.add(UiOptionItem.from(getContext().getString(pair[0]),
+                    optionItem -> {
+                        int code = pair[1];
+                        data.setCalibrationEnabled(code != 0);
+                        if (code != 0) {
+                            data.setCalibrationStrength(code - 1);
+                        }
+                        loadSearchResult();
+                    },
+                    selected == pair[1]));
+        }
+        settingsPresenter.appendRadioCategory(getContext().getString(R.string.search_calibration), options);
+    }
+
+    /** FreshTube multi-condition parallel search toggle. */
+    private void appendMultiConditionCategory(AppDialogPresenter settingsPresenter) {
+        SearchData data = SearchData.instance(getContext());
+        List<OptionItem> options = new ArrayList<>();
+        options.add(UiOptionItem.from(getContext().getString(R.string.search_multi_condition),
+                optionItem -> {
+                    data.setMultiConditionEnabled(optionItem.isSelected());
+                    loadSearchResult();
+                },
+                data.isMultiConditionEnabled()));
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.search_calibration), options);
     }
 
     private void appendFilterByDateCategory(AppDialogPresenter settingsPresenter) {
@@ -419,23 +624,30 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.video_features), options);
     }
 
+    /**
+     * Composable gate + priority ranking, replacing YouTube's mutually exclusive
+     * single sort. All four dimensions (relevance/views/rating/date) are queried
+     * in parallel within the existing 4-request cap and re-ranked locally by the
+     * selected profile's gates and priority order.
+     */
     private void appendSortByCategory(AppDialogPresenter settingsPresenter) {
+        int current = SearchData.instance(getContext()).getSearchRankProfile();
         List<OptionItem> options = new ArrayList<>();
 
         for (int[] pair : new int[][] {
-                {R.string.sort_by_relevance, 0},
-                {R.string.sort_by_date, SearchOptions.SORT_BY_UPLOAD_DATE},
-                {R.string.sort_by_views, SearchOptions.SORT_BY_VIEW_COUNT},
-                {R.string.sort_by_rating, SearchOptions.SORT_BY_RATING}}) {
+                {R.string.search_rank_balanced, SearchRankProfile.Preset.BALANCED.code},
+                {R.string.search_rank_quality, SearchRankProfile.Preset.QUALITY_FIRST.code},
+                {R.string.search_rank_popular, SearchRankProfile.Preset.POPULAR.code},
+                {R.string.search_rank_fresh, SearchRankProfile.Preset.FRESH_FIRST.code}}) {
             options.add(UiOptionItem.from(getContext().getString(pair[0]),
                     optionItem -> {
-                        mSortingOptions = pair[1];
+                        SearchData.instance(getContext()).setSearchRankProfile(pair[1]);
                         loadSearchResult();
                     },
-                    mSortingOptions == pair[1]));
+                    current == pair[1]));
         }
 
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.search_sorting), options);
+        settingsPresenter.appendRadioCategory(getContext().getString(R.string.search_rank_profile), options);
     }
 
     public void forceFinish() {

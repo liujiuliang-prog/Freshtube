@@ -1195,9 +1195,22 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         getView().showProgressBar(false);
 
-        if (getView().isEmpty() || error != null) {
+        // Freshtube: this method is also invoked as the RxJava onComplete callback
+        // with error == null on EVERY successful load. A background refresh must be
+        // scheduled ONLY on a real error with a completely empty view; scheduling it
+        // on success (or when content is already shown) makes each completed load
+        // re-trigger the section -> infinite auto-refresh with no user interaction.
+        // Slow-but-working networks therefore keep their content and never auto-refresh.
+        boolean viewIsEmpty = getView().isEmpty();
+        if (error != null) {
+            Log.e(TAG, "handleLoadError: viewEmpty=%s, %s", viewIsEmpty, error.getMessage());
+        }
+
+        boolean hasRealError = error != null && !Helpers.containsAny(error.getMessage(), "fromNullable result is null");
+
+        if (viewIsEmpty) {
             ErrorFragmentData errorFragmentData;
-            if (error != null && !Helpers.containsAny(error.getMessage(), "fromNullable result is null")) {
+            if (hasRealError) {
                 errorFragmentData = new CategoryEmptyError(getContext(), error);
             } else if (getSignInService().isSigned()) {
                 errorFragmentData = new CategoryEmptyError(getContext(), null);
@@ -1206,12 +1219,14 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             }
 
             getView().showError(errorFragmentData);
+        }
 
-            if (Utils.fixRetrofitErrors(getContext(), error)) {
-                return;
+        // Only a real error on a completely empty view triggers auto DNS fix and
+        // a 30s background retry, so a truly broken connection still recovers.
+        if (viewIsEmpty && error != null) {
+            if (!Utils.fixRetrofitErrors(getContext(), error)) {
+                Utils.postDelayed(mRefreshSection, 30_000);
             }
-
-            Utils.postDelayed(mRefreshSection, 30_000);
         }
     }
 

@@ -104,7 +104,12 @@ public class MotherActivity extends FragmentActivity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+        // Freshtube: treat mouse wheel (ACTION_SCROLL) as user activity too, so
+        // scrolling keeps the screensaver/dimming idle timer reset. A wheel
+        // event is ACTION_SCROLL, not ACTION_DOWN, so it used to be ignored and
+        // the screen dimmed mid-scroll. Activity receives generic motion before
+        // it is dispatched down to the grids, so this covers every page.
+        if (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_SCROLL) {
             mScreensaverManager.enable();
         }
 

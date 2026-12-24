@@ -82,4 +82,25 @@ public class CalibrationSummaryTest {
         assertTrue(line.contains("35 -> 0"));
         assertTrue(line.contains("4K"));
     }
+
+    @Test
+    public void briefLine_isPlainLanguageWithoutEngineInternals() {
+        String line = CalibrationSummary.briefLine(18, "%d results",
+                Arrays.asList("this week", "4K"), " · ");
+        assertEquals("18 results · this week, 4K", line);
+    }
+
+    @Test
+    public void briefLine_noConstraints_showsCountOnly() {
+        String line = CalibrationSummary.briefLine(20, "%d results",
+                new ArrayList<String>(), " · ");
+        assertEquals("20 results", line);
+    }
+
+    @Test
+    public void briefEmptyLine_isHonestWithoutRawCounts() {
+        String line = CalibrationSummary.briefEmptyLine("no exact match (not relaxed)",
+                Arrays.asList("4K"), " · ");
+        assertEquals("no exact match (not relaxed) · 4K", line);
+    }
 }

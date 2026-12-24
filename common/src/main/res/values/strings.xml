@@ -871,4 +871,17 @@
     <string name="search_cal_constraint_4k">4K</string>
     <string name="search_cal_constraint_live">Live</string>
     <string name="search_cal_constraint_hdr">HDR</string>
+    <string name="search_found_format">%d results</string>
+    <string name="search_preset_title">What to watch</string>
+    <string name="search_preset_all">Everything (recommended)</string>
+    <string name="search_preset_latest">Latest &amp; popular</string>
+    <string name="search_preset_long">In-depth (20 min+)</string>
+    <string name="search_preset_4k">4K quality</string>
+    <string name="search_more_filters">More filters…</string>
+    <string name="search_advanced_settings">Advanced…</string>
+    <string name="search_sort_simple">Sort by</string>
+    <string name="search_sort_relevance">Best match</string>
+    <string name="search_sort_views">Most viewed</string>
+    <string name="search_sort_date">Newest first</string>
+    <string name="search_sort_rating">Top rated</string>
 </resources>

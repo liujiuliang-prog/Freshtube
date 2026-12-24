@@ -96,6 +96,36 @@ public final class CalibrationSummary {
         return join(parts, joiner);
     }
 
+    /**
+     * Human-friendly one-line summary: no engine internals (no query count, no ms,
+     * no strength / rank profile jargon). Only the result count and the active
+     * constraints the user actually chose, e.g. "18 results · this week, 4K".
+     * {@code foundFormat} must contain one {@code %d} placeholder.
+     */
+    public static String briefLine(int resultCount, String foundFormat,
+                                   List<String> constraintLabels, String joiner) {
+        List<String> parts = new ArrayList<>();
+        parts.add(String.format(foundFormat, resultCount));
+        if (constraintLabels != null && !constraintLabels.isEmpty()) {
+            parts.add(join(constraintLabels, ", "));
+        }
+        return join(parts, joiner);
+    }
+
+    /**
+     * Human-friendly empty-state: says plainly that the user's filters excluded
+     * everything, without exposing raw -> 0 counts or engine internals.
+     */
+    public static String briefEmptyLine(String noExactMatchLabel,
+                                        List<String> constraintLabels, String joiner) {
+        List<String> parts = new ArrayList<>();
+        parts.add(noExactMatchLabel);
+        if (constraintLabels != null && !constraintLabels.isEmpty()) {
+            parts.add(join(constraintLabels, ", "));
+        }
+        return join(parts, joiner);
+    }
+
     private static String join(List<String> parts, String sep) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.size(); i++) {

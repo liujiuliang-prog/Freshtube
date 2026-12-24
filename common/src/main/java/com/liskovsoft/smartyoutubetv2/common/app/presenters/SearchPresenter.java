@@ -296,23 +296,20 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                                     // off-window / off-keyword items to avoid a blank list.
                                     Log.w(TAG, "Search '%s': no exact match under user constraints (intent=%s, conditions=%d)",
                                             searchText, intent, optionMatrix.length);
-                                    getView().showCalibrationSummary(CalibrationSummary.emptyLine(
+                                    getView().showCalibrationSummary(CalibrationSummary.briefEmptyLine(
                                             getContext().getString(R.string.search_cal_no_exact_match),
-                                            calibrated.rawCount, constraintLabels, joiner));
+                                            constraintLabels, joiner));
                                     return;
                                 }
                                 if (calibrated.anchor == null) {
                                     return;
                                 }
 
-                                String conditionsLabel = String.format(
-                                        getContext().getString(R.string.search_cal_conditions),
-                                        optionMatrix.length);
-                                getView().showCalibrationSummary(CalibrationSummary.oneLine(
-                                        conditionsLabel, calibrated.rawCount, calibrated.items.size(),
-                                        strengthLabel(calibrated.appliedStrength),
-                                        SearchRankProfile.describe(profile),
-                                        System.currentTimeMillis() - startedAt,
+                                // Plain-language hint: just the result count and the filters the
+                                // user actually chose. Engine internals stay in the log, not on TV.
+                                getView().showCalibrationSummary(CalibrationSummary.briefLine(
+                                        calibrated.items.size(),
+                                        getContext().getString(R.string.search_found_format),
                                         constraintLabels, joiner));
 
                                 VideoGroup group = VideoGroup.from(calibrated.anchor, calibrated.items);
@@ -470,19 +467,134 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         mBrowseProcessor.dispose();
     }
 
+    /**
+     * Freshtube search UI: 3 clean layers instead of dumping 8 engine categories at once.
+     * Layer 1 (default): one-tap scenario presets — a remote user picks an intent, not
+     * a handful of filter dimensions. Layer 2 ("More filters"): only human-readable
+     * filters and simple sort. Layer 3 ("Advanced"): calibration strength, multi-condition,
+     * composable rank profile and intent templates — tucked away, never in the user's face.
+     * The calibration kernel itself is untouched.
+     */
     private void showSettingsDialog() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
-        appendIntentCategory(settingsPresenter);
+        appendPresetCategory(settingsPresenter);
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.search_more_filters),
+                option -> showFiltersDialog()));
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.search_advanced_settings),
+                option -> showAdvancedDialog()));
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_search));
+    }
+
+    /** Layer 2: plain-language filters and simple sort only. */
+    private void showFiltersDialog() {
+        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
         appendFilterByDateCategory(settingsPresenter);
         appendFilterByDurationCategory(settingsPresenter);
         appendFilterByTypeCategory(settingsPresenter);
         appendFilterByFeatureCategory(settingsPresenter);
-        appendSortByCategory(settingsPresenter);
+        appendSortSimpleCategory(settingsPresenter);
+        settingsPresenter.showDialog(getContext().getString(R.string.search_more_filters));
+    }
+
+    /** Layer 3: engine tunables, hidden from the default view. */
+    private void showAdvancedDialog() {
+        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
         appendCalibrationCategory(settingsPresenter);
         appendMultiConditionCategory(settingsPresenter);
+        appendSortByCategory(settingsPresenter);
+        appendIntentCategory(settingsPresenter);
+        settingsPresenter.showDialog(getContext().getString(R.string.search_advanced_settings));
+    }
 
-        settingsPresenter.showDialog(getContext().getString(R.string.settings_search));
+    private static final int PRESET_ALL = 0;
+    private static final int PRESET_LATEST = 1;
+    private static final int PRESET_LONG = 2;
+    private static final int PRESET_4K = 3;
+
+    /** One-tap scenario presets: each clears other filters so picking one is unambiguous. */
+    private void appendPresetCategory(AppDialogPresenter settingsPresenter) {
+        int selected = -1;
+        int opts = currentSearchOptions();
+        if (opts == 0) {
+            selected = PRESET_ALL;
+        } else if (mUploadDateOptions == SearchOptions.UPLOAD_DATE_THIS_MONTH
+                && mDurationOptions == 0 && mTypeOptions == 0 && mFeatureOptions == 0
+                && mSortingOptions == SearchOptions.SORT_BY_VIEW_COUNT) {
+            selected = PRESET_LATEST;
+        } else if (mDurationOptions == SearchOptions.DURATION_OVER_20
+                && mUploadDateOptions == 0 && mTypeOptions == 0 && mFeatureOptions == 0) {
+            selected = PRESET_LONG;
+        } else if (mFeatureOptions == SearchOptions.FEATURE_4K
+                && mUploadDateOptions == 0 && mDurationOptions == 0 && mTypeOptions == 0) {
+            selected = PRESET_4K;
+        }
+
+        List<OptionItem> options = new ArrayList<>();
+        for (int[] pair : new int[][] {
+                {R.string.search_preset_all, PRESET_ALL},
+                {R.string.search_preset_latest, PRESET_LATEST},
+                {R.string.search_preset_long, PRESET_LONG},
+                {R.string.search_preset_4k, PRESET_4K}}) {
+            options.add(UiOptionItem.from(getContext().getString(pair[0]),
+                    optionItem -> applyPreset(pair[1]), selected == pair[1]));
+        }
+        settingsPresenter.appendRadioCategory(
+                getContext().getString(R.string.search_preset_title), options);
+    }
+
+    private void applyPreset(int preset) {
+        SearchData data = SearchData.instance(getContext());
+        // Start from a clean slate so one scenario never stacks with a previous one.
+        mUploadDateOptions = 0;
+        mDurationOptions = 0;
+        mTypeOptions = 0;
+        mFeatureOptions = 0;
+        mSortingOptions = 0;
+        switch (preset) {
+            case PRESET_LATEST:
+                mUploadDateOptions = SearchOptions.UPLOAD_DATE_THIS_MONTH;
+                mSortingOptions = SearchOptions.SORT_BY_VIEW_COUNT;
+                break;
+            case PRESET_LONG:
+                mDurationOptions = SearchOptions.DURATION_OVER_20;
+                break;
+            case PRESET_4K:
+                mFeatureOptions = SearchOptions.FEATURE_4K;
+                break;
+            case PRESET_ALL:
+            default:
+                // "Everything": also reset engine tunables to the balanced defaults.
+                data.setCalibrationEnabled(true);
+                data.setCalibrationStrength(1); // STANDARD
+                data.setMultiConditionEnabled(true);
+                data.setSearchIntent(SearchIntents.Intent.BALANCED.code);
+                data.setSearchRankProfile(SearchRankProfile.Preset.BALANCED.code);
+                break;
+        }
+        loadSearchResult();
+    }
+
+    /** Layer 2 simple sort: native single sort in plain words, no gate/priority jargon. */
+    private void appendSortSimpleCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+        for (int[] pair : new int[][] {
+                {R.string.search_sort_relevance, 0},
+                {R.string.search_sort_views, SearchOptions.SORT_BY_VIEW_COUNT},
+                {R.string.search_sort_date, SearchOptions.SORT_BY_UPLOAD_DATE},
+                {R.string.search_sort_rating, SearchOptions.SORT_BY_RATING}}) {
+            options.add(UiOptionItem.from(getContext().getString(pair[0]),
+                    optionItem -> {
+                        mSortingOptions = pair[1];
+                        loadSearchResult();
+                    },
+                    mSortingOptions == pair[1]));
+        }
+        settingsPresenter.appendRadioCategory(
+                getContext().getString(R.string.search_sort_simple), options);
     }
 
     /**

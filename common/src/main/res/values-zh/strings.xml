@@ -867,4 +867,17 @@
     <string name="search_cal_constraint_4k">4K</string>
     <string name="search_cal_constraint_live">直播</string>
     <string name="search_cal_constraint_hdr">HDR</string>
+    <string name="search_found_format">找到 %d 条</string>
+    <string name="search_preset_title">想看什么</string>
+    <string name="search_preset_all">综合推荐</string>
+    <string name="search_preset_latest">最新热门</string>
+    <string name="search_preset_long">深度长片</string>
+    <string name="search_preset_4k">4K 画质</string>
+    <string name="search_more_filters">更多筛选…</string>
+    <string name="search_advanced_settings">高级设置…</string>
+    <string name="search_sort_simple">排序</string>
+    <string name="search_sort_relevance">综合相关</string>
+    <string name="search_sort_views">最多观看</string>
+    <string name="search_sort_date">最新发布</string>
+    <string name="search_sort_rating">评分最高</string>
 </resources>

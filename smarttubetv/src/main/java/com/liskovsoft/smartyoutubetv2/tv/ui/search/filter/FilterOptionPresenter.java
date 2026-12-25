@@ -28,6 +28,22 @@ public class FilterOptionPresenter extends Presenter {
     private int mCornerRadius;
     private int mChipHeight;
     private int mChipPaddingH;
+    /** v34.21: explicit D-pad focus links from the fixed filter bar to the results grid. */
+    private int mDimensionNextFocusDownId = -1;
+    private int mOptionNextFocusDownId = -1;
+    private int mOptionNextFocusUpId = -1;
+
+    public void setDimensionNextFocusDownId(int id) {
+        mDimensionNextFocusDownId = id;
+    }
+
+    public void setOptionNextFocusDownId(int id) {
+        mOptionNextFocusDownId = id;
+    }
+
+    public void setOptionNextFocusUpId(int id) {
+        mOptionNextFocusUpId = id;
+    }
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
@@ -82,6 +98,17 @@ public class FilterOptionPresenter extends Presenter {
         view.setPadding(mChipPaddingH, 0, mChipPaddingH, 0);
         // v34.19: one notch smaller so 7 dimension capsules + reset fit on one line.
         view.setTextSize(opt.isDimension ? 16 : (opt.isReset ? 15 : 18));
+        // v34.21: dimension capsule down -> results; option chip down -> results, up -> dimension row.
+        if (opt.isDimension && mDimensionNextFocusDownId != -1) {
+            view.setNextFocusDownId(mDimensionNextFocusDownId);
+        } else if (!opt.isDimension && !opt.isReset) {
+            if (mOptionNextFocusDownId != -1) {
+                view.setNextFocusDownId(mOptionNextFocusDownId);
+            }
+            if (mOptionNextFocusUpId != -1) {
+                view.setNextFocusUpId(mOptionNextFocusUpId);
+            }
+        }
         applyStyle(view, opt, view.hasFocus());
     }
 

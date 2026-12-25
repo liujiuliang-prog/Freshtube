@@ -404,9 +404,9 @@ public class SearchResultRefinerTest {
         SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
         cfg.minSubscriberCount = 100_000;
         SearchResultRefiner.Candidate a = c("a", "EUV光刻机进展", "", 3);
-        a.subscriberCount = 99_999;
+        a.subscriberCount = 100_000; // ">" label: exactly 100K does NOT pass
         SearchResultRefiner.Candidate b = c("b", "EUV光刻机进展快评", "", 3);
-        b.subscriberCount = 100_000;
+        b.subscriberCount = 100_001;
         SearchResultRefiner.Result r = SearchResultRefiner.refine(
                 Arrays.asList(a, b), "EUV光刻机", NOW, cfg);
         assertEquals(1, r.items.size());

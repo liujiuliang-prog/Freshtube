@@ -890,11 +890,11 @@
     <string name="filter_dim_duration">Duration</string>
     <string name="filter_dim_type">Type</string>
     <string name="filter_dim_feature">Feature</string>
-    <string name="filter_dim_relevance">Relevance</string>
+    <string name="filter_dim_relevance">Strictness</string>
     <string name="filter_dim_sort">Sort</string>
     <string name="filter_sub_any">Any</string>
-    <string name="filter_sub_10k">10K+ subs</string>
-    <string name="filter_sub_100k">100K+ subs</string>
+    <string name="filter_sub_10k">&gt; 10K subs</string>
+    <string name="filter_sub_100k">&gt; 100K subs</string>
     <string name="filter_date_any">Any</string>
     <string name="filter_date_hour">Last hour</string>
     <string name="filter_date_today">Today</string>
@@ -916,7 +916,7 @@
     <string name="filter_feat_4k">4K</string>
     <string name="filter_feat_hdr">HDR</string>
     <string name="filter_rel_strict">Strict</string>
-    <string name="filter_rel_medium">Medium</string>
+    <string name="filter_rel_medium">Normal</string>
     <string name="filter_rel_loose">Loose</string>
     <string name="filter_sort_composite">Composite</string>
     <string name="filter_sort_date">Newest first</string>

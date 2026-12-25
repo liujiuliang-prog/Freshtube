@@ -583,9 +583,13 @@ public final class SearchCalibration {
         cfg.minSubscriberCount = SearchFilterState.minSubscriberCount(panel.getFilterSubscriberTier());
         cfg.videoForm = SearchFilterState.videoForm(panel.getFilterType());
         cfg.qualityPreference = SearchFilterState.qualityPreference(panel.getFilterFeature());
-        // v34.17: explicit relevance gate (strict/medium/loose) + 5 objective sort modes.
-        cfg.relevanceLevel = panel.getFilterRelevance();
-        cfg.minKeywordHard = SearchFilterState.minKeywordHardForRelevance(cfg.relevanceLevel);
+        // v34.21: relevance is an automatic strict-first gate (<5 hits relaxes);
+        // the 6th panel dimension now sets strictness of the OTHER 5 dimensions.
+        cfg.autoRelevance = true;
+        cfg.autoRelevanceMinHits = 5;
+        cfg.dimensionStrictness = panel.getFilterRelevance();
+        cfg.relevanceLevel = SearchFilterState.REL_STRICT;
+        cfg.minKeywordHard = SearchFilterState.minKeywordHardForRelevance(SearchFilterState.REL_STRICT);
         cfg.sortMode = SearchFilterState.sortModeFor(panel.getFilterSort());
         cfg.sortTimeWindow = SearchFilterState.sortTimeWindowFor(panel.getFilterDate());
         cfg.maxPerAuthor = 3;

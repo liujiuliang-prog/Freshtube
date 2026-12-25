@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
 /**
  * Pure-JVM tests for the v34.17 objective sort engine and relevance gate.
@@ -297,5 +298,141 @@ public class SearchSortEngineTest {
         }
         assertTrue("matrix must include a single-date coverage query", hasDateOnly);
         assertTrue("matrix must include a single-duration coverage query", hasDurationOnly);
+    }
+
+    // ---------------- v34.21: auto-strict relevance + 5-dim strictness ----------------
+
+    private static SearchResultRefiner.Config autoCfg(int strictness) {
+        SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
+        cfg.autoRelevance = true;
+        cfg.autoRelevanceMinHits = 5;
+        cfg.dimensionStrictness = strictness;
+        cfg.sortMode = SearchSortEngine.SortMode.COMPOSITE;
+        return cfg;
+    }
+
+    @Test
+    public void v3421_strictEnoughStaysAtStrict() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            in.add(c("s" + i, "EUV光刻机中国突破", 1)); // full title coverage => strict hit
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals(5, r.items.size());
+        assertEquals("strict gate must stay when >=5 hits", SearchFilterState.REL_STRICT, cfg.appliedRelevanceLevel);
+    }
+
+    @Test
+    public void v3421_relaxesToMediumWhenStrictUnderFive() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        // 2 strict title hits
+        in.add(c("t1", "EUV光刻机中国突破", 1));
+        in.add(c("t2", "EUV光刻机中国解析", 1));
+        // 5 description-only hits (pass medium via 0.6*descCov, fail strict titleCov)
+        for (int i = 0; i < 5; i++) {
+            SearchResultRefiner.Candidate d = c("d" + i, "独家内幕", 1);
+            d.description = "中国首次公布EUV光刻机光源样机 详细解读";
+            in.add(d);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("2 strict + 5 medium = 7 hits", 7, r.items.size());
+        assertEquals("must relax to medium once strict <5", SearchFilterState.REL_MEDIUM, cfg.appliedRelevanceLevel);
+    }
+
+    @Test
+    public void v3421_relaxesPastStrictWhenStrictHitsUnderFive() {
+        // Strict title bar is 0.75; a partial-title + strong-description candidate
+        // fails strict but passes medium via 0.6*descCov.
+        String desc = "中国首次公布EUV光刻机光源样机 详细解读";
+        double strict = SearchResultRefiner.relevanceScore("光刻机", desc, "EUV光刻机中国", SearchFilterState.REL_STRICT);
+        double medium = SearchResultRefiner.relevanceScore("光刻机", desc, "EUV光刻机中国", SearchFilterState.REL_MEDIUM);
+        assertTrue("partial title must fail strict bar", strict < 0.75);
+        assertTrue("strong description must pass medium bar", medium >= 0.45);
+
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        in.add(c("t1", "EUV光刻机中国突破", 1)); // 1 strict hit
+        for (int i = 0; i < 5; i++) {
+            SearchResultRefiner.Candidate m = c("m" + i, "光刻机", 1);
+            m.description = desc; // 5 medium-only hits
+            in.add(m);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("1 strict + 5 medium => 6 hits", 6, r.items.size());
+        assertEquals("strict (<5) must relax to medium", SearchFilterState.REL_MEDIUM, cfg.appliedRelevanceLevel);
+    }
+
+    @Test
+    public void v3421_noRelevantHitStaysEmpty() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        in.add(c("junk", "完全无关的美食教程", 1));
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("off-topic candidate must never be shown", 0, r.items.size());
+    }
+
+    @Test
+    public void v3421_strictnessStrictDropsUnknownSubscribers() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_STRICT);
+        cfg.minSubscriberCount = 100_000;
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            SearchResultRefiner.Candidate v = c("v" + i, "EUV光刻机中国突破", 1);
+            v.subscriberCount = -1; // unknown fails in strict strictness
+            in.add(v);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("strict strictness drops unknown subscriber counts", 0, r.items.size());
+    }
+
+    @Test
+    public void v3421_strictnessNormalKeepsUnknownSubscribers() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        cfg.minSubscriberCount = 100_000;
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            SearchResultRefiner.Candidate v = c("v" + i, "EUV光刻机中国突破", 1);
+            v.subscriberCount = -1;
+            in.add(v);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("normal strictness keeps unknown subscriber counts", 6, r.items.size());
+    }
+
+    @Test
+    public void v3421_strictnessLooseNeverDeletesOnFiveDims() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_LOOSE);
+        cfg.minSubscriberCount = 100_000; // every candidate below gate
+        cfg.maxAgeDays = 1;               // every candidate older
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            SearchResultRefiner.Candidate v = c("v" + i, "EUV光刻机中国突破", 30);
+            v.subscriberCount = 100;
+            in.add(v);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals("loose strictness demotes 5 dims to soft preference, never deletes", 6, r.items.size());
+    }
+
+    @Test
+    public void v3421_subscriberGateIsStrictlyGreater() {
+        SearchResultRefiner.Config cfg = autoCfg(SearchFilterState.STRICTNESS_NORMAL);
+        cfg.minSubscriberCount = 10_000;
+        List<SearchResultRefiner.Candidate> in = new ArrayList<>();
+        SearchResultRefiner.Candidate atBoundary = c("at", "EUV光刻机中国突破", 1);
+        atBoundary.subscriberCount = 10_000; // ">1万" excludes exactly 10K
+        in.add(atBoundary);
+        for (int i = 0; i < 5; i++) {
+            SearchResultRefiner.Candidate above = c("above" + i, "EUV光刻机中国突破", 1);
+            above.subscriberCount = 100_001; // 7万/10万+ all belong to ">1万"
+            in.add(above);
+        }
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(in, "EUV光刻机中国", NOW, cfg);
+        assertEquals(5, r.items.size());
+        for (SearchResultRefiner.Candidate item : r.items) {
+            assertFalse("exactly 10K must not pass >1万", "at".equals(item.id));
+        }
     }
 }

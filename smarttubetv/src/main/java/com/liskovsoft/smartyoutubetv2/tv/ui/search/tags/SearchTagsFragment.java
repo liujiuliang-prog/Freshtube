@@ -254,7 +254,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
                 // Option chip chosen -> apply immediately, update row-0 caption, close dropdown.
                 updateFilterSelection(opt.dimension, opt.code);
                 mSearchPresenter.onFilterOptionSelected(opt.dimension, opt.code);
-                closeFilterDropdown(opt.dimension);
+                closeFilterDropdown(opt.dimension, true);
             }
         } else if (item instanceof Video) {
             mSearchPresenter.onVideoItemClicked((Video) item);

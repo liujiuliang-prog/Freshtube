@@ -886,11 +886,11 @@
     <string name="filter_dim_duration">时长</string>
     <string name="filter_dim_type">类型</string>
     <string name="filter_dim_feature">特性</string>
-    <string name="filter_dim_relevance">相关性</string>
+    <string name="filter_dim_relevance">筛选严格度</string>
     <string name="filter_dim_sort">排序</string>
     <string name="filter_sub_any">不限</string>
-    <string name="filter_sub_10k">1万+</string>
-    <string name="filter_sub_100k">10万+</string>
+    <string name="filter_sub_10k">&gt;1万</string>
+    <string name="filter_sub_100k">&gt;10万</string>
     <string name="filter_date_any">不限</string>
     <string name="filter_date_hour">1小时内</string>
     <string name="filter_date_today">今天</string>
@@ -912,7 +912,7 @@
     <string name="filter_feat_4k">4K</string>
     <string name="filter_feat_hdr">HDR</string>
     <string name="filter_rel_strict">严格</string>
-    <string name="filter_rel_medium">中等</string>
+    <string name="filter_rel_medium">正常</string>
     <string name="filter_rel_loose">宽松</string>
     <string name="filter_sort_composite">综合排序</string>
     <string name="filter_sort_date">最新发布</string>

@@ -14,6 +14,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
+import android.view.Gravity;
 import android.view.View;
 import android.view.View.OnFocusChangeListener;
 import android.view.ViewGroup;
@@ -211,6 +212,10 @@ public class SearchSupportFragment extends Fragment {
     };
 
     RowsSupportFragment mRowsSupportFragment;
+    /** Freshtube v34.21: fixed container for the filter bar, bound to the search bar. */
+    protected FrameLayout mFilterFrame;
+    /** Freshtube v34.21: when >0, the search bar's down focus targets the filter bar. */
+    protected int mFilterBarNextFocusDownOverride = 0;
     SearchBar mSearchBar;
     SearchEditText mSearchTextEditor;
     SpeechOrbView mSpeechOrbView;
@@ -311,6 +316,28 @@ public class SearchSupportFragment extends Fragment {
 
         FrameLayout searchFrame = (FrameLayout) root.findViewById(R.id.lb_search_frame);
         mSearchBar = (SearchBar) searchFrame.findViewById(R.id.lb_search_bar);
+        // Freshtube v34.21: fixed filter container sibling to the results frame,
+        // pinned directly below the search bar so it never scrolls away.
+        mFilterFrame = new FrameLayout(getContext());
+        mFilterFrame.setId(View.generateViewId());
+        mFilterFrame.setClipChildren(false);
+        // Opaque window background so an open dropdown never shows result text through.
+        android.util.TypedValue tv = new android.util.TypedValue();
+        if (getContext().getTheme().resolveAttribute(android.R.attr.windowBackground, tv, true)) {
+            if (tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                    && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
+                mFilterFrame.setBackgroundColor(tv.data);
+            } else if (tv.resourceId != 0) {
+                mFilterFrame.setBackgroundResource(tv.resourceId);
+            }
+        }
+        FrameLayout.LayoutParams filterLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.START);
+        int searchBarBottom = getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height);
+        filterLp.topMargin = searchBarBottom;
+        searchFrame.addView(mFilterFrame, filterLp);
         mSearchBar.setOnFocusChangeListener((v, focused) -> {
             Log.d(TAG, "search bar focused");
         });
@@ -478,11 +505,8 @@ public class SearchSupportFragment extends Fragment {
         // with padding + clipToPadding so no row can scroll into the search bar
         // band (27dp margin + 60dp bar ≈ 87dp), while the preferred alignment of
         // the first row stays at mContainerListAlignTop (147dp) below it.
-        int searchBarFrameHeight = getResources().getDimensionPixelSize(
-                R.dimen.lb_search_bar_padding_top)
-                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height)
-                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top) / 2;
-        list.setPadding(0, searchBarFrameHeight, 0, list.getPaddingBottom());
+        int searchBarFrameHeight = getSearchBarFrameHeight();
+        list.setPadding(0, searchBarFrameHeight + getExtraResultsTopPadding(), 0, list.getPaddingBottom());
         list.setClipToPadding(true);
         list.setItemAlignmentOffset(0);
         list.setItemAlignmentOffsetPercent(VerticalGridView.ITEM_ALIGN_OFFSET_PERCENT_DISABLED);
@@ -886,6 +910,24 @@ public class SearchSupportFragment extends Fragment {
         return 0;
     }
 
+    /** Freshtube v34.21: height of the fixed search-bar top frame. */
+    protected int getSearchBarFrameHeight() {
+        return getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top) / 2;
+    }
+
+    /** Freshtube v34.21: extra top padding for the fixed filter bar (0 in plain search pages). */
+    protected int getExtraResultsTopPadding() {
+        return 0;
+    }
+
+    /** Freshtube v34.21: results grid view id, for wiring focus from the filter bar. */
+    protected int getResultsGridViewId() {
+        return mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+                ? mRowsSupportFragment.getVerticalGridView().getId() : 0;
+    }
+
     void updateSearchBarVisibility() {
         // Freshtube v34.19: the search bar is a fixed top frame and stays visible
         // while scrolling results (paddingTop on the results grid reserves its band).
@@ -903,8 +945,13 @@ public class SearchSupportFragment extends Fragment {
         }
     }
 
-    void updateSearchBarNextFocusId() {
+    protected void updateSearchBarNextFocusId() {
         if (mSearchBar == null || mResultAdapter == null) {
+            return;
+        }
+        // Freshtube v34.21: down from search bar goes to the fixed filter bar first.
+        if (mFilterBarNextFocusDownOverride != 0) {
+            mSearchBar.setNextFocusDownId(mFilterBarNextFocusDownOverride);
             return;
         }
         final int viewId = (mResultAdapter.size() == 0 || mRowsSupportFragment == null

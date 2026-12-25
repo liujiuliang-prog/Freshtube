@@ -112,6 +112,18 @@ public final class SearchResultRefiner {
         public SearchSortEngine.TimeWindow sortTimeWindow = SearchSortEngine.TimeWindow.ANY;
         // True when the caller applies an explicit upload-date window (drives composite T half-life).
         public boolean tagStuffingGuard = false;
+
+        // ---- v34.21: auto-strict relevance + configurable 5-dimension strictness ----
+        // Relevance is no longer a user-chosen tier: the engine starts at REL_STRICT
+        // and only relaxes to medium/loose when fewer than autoRelevanceMinHits survive.
+        public boolean autoRelevance = false;
+        public int autoRelevanceMinHits = 5;
+        // Strictness of the OTHER 5 panel dimensions (subscribers/date/duration/type/feature):
+        // 0 = strict (all hard gates, unknown = fail), 1 = normal (unknown kept, v34.19 policy),
+        // 2 = loose (5 dims demoted to a soft ranking preference, never delete).
+        // Persisted via the former relevance dimension slot (SearchData index 23).
+        public int dimensionStrictness = 1;
+        public int appliedRelevanceLevel = -1;
     }
 
     /**
@@ -194,6 +206,15 @@ public final class SearchResultRefiner {
             return new Result(Collections.<Candidate>emptyList(), false, cfg.strength, false);
         }
 
+        // v34.21: auto-strict relevance gate. Relevance is a hard admission gate that
+        // always starts at REL_STRICT; only when fewer than autoRelevanceMinHits (5)
+        // candidates survive do we step down to medium/loose. The 5 other panel
+        // dimensions are enforced by cfg.dimensionStrictness (strict/normal/loose),
+        // decoupled from the relevance ladder.
+        if (cfg.autoRelevance) {
+            return refineAutoRelevance(input, query, now, cfg);
+        }
+
         // Step 0: dedupe by video id, remove hard user blocks (watched / blocked /
         // negative feedback), and enforce the exact user-choice contract. Everything
         // below operates ONLY on candidates that provably match what the user selected;
@@ -234,6 +255,191 @@ public final class SearchResultRefiner {
             return new Strength[]{Strength.STANDARD, Strength.RANK_ONLY};
         }
         return new Strength[]{Strength.RANK_ONLY};
+    }
+
+    // ------------------------------------------------------------------
+    // v34.21: auto-strict relevance ladder + 5-dimension strictness
+    // ------------------------------------------------------------------
+
+    /**
+     * Relevance is an automatic hard gate that always starts at {@code REL_STRICT}
+     * (bar 0.75). Only when fewer than {@code autoRelevanceMinHits} (default 5)
+     * candidates survive does it relax to medium (0.45) then loose (0.25). The
+     * user's "strict / normal / loose" choice controls the OTHER 5 panel
+     * dimensions via {@link Config#dimensionStrictness}, not the relevance bar.
+     */
+    private static Result refineAutoRelevance(List<Candidate> input, String query,
+                                              long now, Config cfg) {
+        List<Candidate> base = dedupeAndBlocks(input, now);
+        if (base.isEmpty()) {
+            return new Result(base, false, cfg.strength, false);
+        }
+
+        int[] levels = {SearchFilterState.REL_STRICT,
+                SearchFilterState.REL_MEDIUM, SearchFilterState.REL_LOOSE};
+        int appliedLevel = levels[0];
+        List<Candidate> pool = null;
+        for (int level : levels) {
+            double bar = SearchFilterState.minKeywordHardForRelevance(level);
+            List<Candidate> hits = new ArrayList<>();
+            for (Candidate c : base) {
+                c.keywordScore = relevanceScore(c.title, c.description, query, level);
+                if (c.keywordScore < bar) {
+                    continue;
+                }
+                if (!matchesDimensionChoice(c, cfg)) {
+                    continue;
+                }
+                hits.add(c);
+            }
+            pool = hits;
+            appliedLevel = level;
+            if (hits.size() >= cfg.autoRelevanceMinHits) {
+                break; // enough strict hits: stop relaxing
+            }
+        }
+        cfg.appliedRelevanceLevel = appliedLevel;
+        if (pool == null || pool.isEmpty()) {
+            return new Result(Collections.<Candidate>emptyList(), false, cfg.strength, false);
+        }
+
+        // Rank the surviving pool with the existing tier/ladder, using the chosen
+        // relevance level's bar so applyTier never re-applies a stale stricter bar.
+        Config rankCfg = copyForRank(cfg, appliedLevel);
+        Strength[] ladder = ladderFrom(rankCfg.strength);
+        for (int i = 0; i < ladder.length; i++) {
+            Strength s = ladder[i];
+            List<Candidate> out = applyTier(pool, query, now, rankCfg, s);
+            if (!out.isEmpty()) {
+                return new Result(out, false, s, i > 0 || s != rankCfg.strength);
+            }
+        }
+        // Last resort within the already hard-gated pool: rank without dropping.
+        List<Candidate> fallback = new ArrayList<>(pool);
+        if (rankCfg.sortMode != null) {
+            SearchSortEngine.rank(fallback, now, sortEngineConfig(rankCfg));
+        } else {
+            sortByPublishedDesc(fallback);
+        }
+        return new Result(fallback, false, Strength.RANK_ONLY, true);
+    }
+
+    private static Config copyForRank(Config cfg, int appliedLevel) {
+        Config c = new Config();
+        // Copy every tunable so ranking behaviour matches the legacy path.
+        c.strength = cfg.strength;
+        c.maxAgeDays = cfg.maxAgeDays;
+        c.minKeywordScoreStrict = cfg.minKeywordScoreStrict;
+        c.minKeywordScoreStandard = cfg.minKeywordScoreStandard;
+        c.maxPerAuthor = cfg.maxPerAuthor;
+        c.unknownTimeDemote = cfg.unknownTimeDemote;
+        c.unknownTimeFactor = cfg.unknownTimeFactor;
+        c.descOnlyCap = cfg.descOnlyCap;
+        c.bannedWords = cfg.bannedWords;
+        c.useSharedRankingKernel = cfg.useSharedRankingKernel;
+        c.intent = cfg.intent;
+        c.freshnessHalfLifeDays = cfg.freshnessHalfLifeDays;
+        c.minKeywordScoreOverride = cfg.minKeywordScoreOverride;
+        c.diversifyTitles = cfg.diversifyTitles;
+        c.groupSimilarTitles = cfg.groupSimilarTitles;
+        c.minKeywordHard = SearchFilterState.minKeywordHardForRelevance(appliedLevel);
+        c.minDurationSec = cfg.minDurationSec;
+        c.maxDurationSec = cfg.maxDurationSec;
+        c.unknownTimeDroppedWhenWindowSet = cfg.unknownTimeDroppedWhenWindowSet;
+        c.minSubscriberCount = cfg.minSubscriberCount;
+        c.videoForm = cfg.videoForm;
+        c.maxShortVideoSec = cfg.maxShortVideoSec;
+        c.qualityPreference = cfg.qualityPreference;
+        c.rankProfile = cfg.rankProfile;
+        c.relevanceLevel = appliedLevel;
+        c.sortMode = cfg.sortMode;
+        c.sortTimeWindow = cfg.sortTimeWindow;
+        c.tagStuffingGuard = cfg.tagStuffingGuard;
+        c.autoRelevance = false;
+        c.dimensionStrictness = cfg.dimensionStrictness;
+        c.appliedRelevanceLevel = appliedLevel;
+        return c;
+    }
+
+    /** Dedupe + hard user blocks only; relevance and 5-dim gates are applied later. */
+    private static List<Candidate> dedupeAndBlocks(List<Candidate> input, long now) {
+        List<Candidate> out = new ArrayList<>(input.size());
+        Set<String> seen = new HashSet<>();
+        for (Candidate c : input) {
+            if (c == null || c.blocked) {
+                continue;
+            }
+            if (c.id != null && !c.id.isEmpty() && !seen.add(c.id)) {
+                continue;
+            }
+            c.publishedAgeDays = resolveAgeDays(c, now);
+            out.add(c);
+        }
+        return out;
+    }
+
+    /**
+     * Enforce the OTHER 5 panel dimensions at the user's chosen strictness:
+     * strict(0) = hard gate, unknown fails; normal(1) = hard gate, unknown kept;
+     * loose(2) = soft preference, never delete (handled after ranking).
+     */
+    private static boolean matchesDimensionChoice(Candidate c, Config cfg) {
+        int strictness = cfg.dimensionStrictness;
+        if (strictness >= 2) {
+            return true; // loose: 5 dims are a soft ranking preference, never delete
+        }
+        boolean strict = strictness <= 0;
+
+        // Time window
+        if (cfg.maxAgeDays >= 0) {
+            if (c.publishedAgeDays < 0) {
+                if (strict || cfg.unknownTimeDroppedWhenWindowSet) {
+                    return false;
+                }
+            } else if (c.publishedAgeDays > cfg.maxAgeDays) {
+                return false;
+            }
+        }
+        // Duration window
+        if (c.durationSec > 0) {
+            if (cfg.minDurationSec >= 0 && c.durationSec < cfg.minDurationSec) {
+                return false;
+            }
+            if (cfg.maxDurationSec >= 0 && c.durationSec > cfg.maxDurationSec) {
+                return false;
+            }
+        } else if (strict && (cfg.minDurationSec >= 0 || cfg.maxDurationSec >= 0)) {
+            return false; // strict: unknown duration cannot prove it is inside the window
+        }
+        // Long / short video form
+        if (cfg.videoForm == 1) {
+            if (c.isShorts || (c.durationSec > 0 && c.durationSec < cfg.maxShortVideoSec)) {
+                return false;
+            }
+            if (strict && c.durationSec <= 0) {
+                return false; // strict: must be provably long
+            }
+        } else if (cfg.videoForm == 2) {
+            if (c.durationSec >= cfg.maxShortVideoSec && !c.isShorts) {
+                return false;
+            }
+            if (strict && c.durationSec <= 0 && !c.isShorts) {
+                return false; // strict: must be provably short
+            }
+        }
+        // Subscriber gate: label ">1万 / >10万" => strictly greater than threshold.
+        if (cfg.minSubscriberCount > 0) {
+            if (strict) {
+                if (c.subscriberCount <= cfg.minSubscriberCount) {
+                    return false; // unknown (-1) and boundary fail in strict mode
+                }
+            } else {
+                if (c.subscriberCount >= 0 && c.subscriberCount <= cfg.minSubscriberCount) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -313,7 +519,8 @@ public final class SearchResultRefiner {
         // ("cannot prove it fails" must never become "prove it fails"). Previously
         // -1 < 10000 silently wiped every candidate when enrichment failed/timed out.
         if (cfg.minSubscriberCount > 0) {
-            if (c.subscriberCount >= 0 && c.subscriberCount < cfg.minSubscriberCount) {
+            // v34.21: label ">1万 / >10万" => strictly greater than threshold.
+            if (c.subscriberCount >= 0 && c.subscriberCount <= cfg.minSubscriberCount) {
                 return false;
             }
         }
@@ -683,7 +890,59 @@ public final class SearchResultRefiner {
         if (cfg.sortMode == null) {
             applyQualityPreference(kept, cfg);
         }
+        // v34.21: loose strictness demotes the 5 panel dimensions to a soft
+        // preference - buoy items matching more of the user's chosen dimensions a
+        // bounded number of slots, without deleting or overriding the objective sort.
+        if (cfg.dimensionStrictness >= 2) {
+            applyDimensionSoftPreference(kept, cfg);
+        }
         return applyAuthorCap(kept, cfg.maxPerAuthor);
+    }
+
+    /** Bounded float-up (<=4 slots) by how many of the user's 5 dimensions match. */
+    private static void applyDimensionSoftPreference(List<Candidate> kept, Config cfg) {
+        if (kept.size() < 2) {
+            return;
+        }
+        final int maxSlots = 4;
+        for (int i = 1; i < kept.size(); i++) {
+            Candidate c = kept.get(i);
+            int cScore = dimensionMatchCount(c, cfg);
+            if (cScore <= 0) {
+                continue;
+            }
+            int target = i;
+            int moved = 0;
+            while (target > 0 && moved < maxSlots
+                    && dimensionMatchCount(kept.get(target - 1), cfg) < cScore) {
+                kept.set(target, kept.get(target - 1));
+                target--;
+                moved++;
+            }
+            kept.set(target, c);
+        }
+    }
+
+    /** Count how many of the explicitly chosen 5 dimensions a candidate satisfies. */
+    private static int dimensionMatchCount(Candidate c, Config cfg) {
+        int score = 0;
+        if (cfg.maxAgeDays >= 0 && c.publishedAgeDays >= 0 && c.publishedAgeDays <= cfg.maxAgeDays) {
+            score++;
+        }
+        if ((cfg.minDurationSec >= 0 || cfg.maxDurationSec >= 0) && c.durationSec > 0
+                && (cfg.minDurationSec < 0 || c.durationSec >= cfg.minDurationSec)
+                && (cfg.maxDurationSec < 0 || c.durationSec <= cfg.maxDurationSec)) {
+            score++;
+        }
+        if (cfg.videoForm == 1 && !c.isShorts && c.durationSec >= cfg.maxShortVideoSec) {
+            score++;
+        } else if (cfg.videoForm == 2 && (c.isShorts || (c.durationSec > 0 && c.durationSec < cfg.maxShortVideoSec))) {
+            score++;
+        }
+        if (cfg.minSubscriberCount > 0 && c.subscriberCount > cfg.minSubscriberCount) {
+            score++;
+        }
+        return score;
     }
 
     private static SearchSortEngine.Config sortEngineConfig(Config cfg) {

@@ -63,10 +63,20 @@ public final class SearchFilterState {
     public static final int FEAT_4K = 2;
     public static final int FEAT_HDR = 3;
 
-    // Relevance gate (local hard gate: strict / medium / loose; NOT a sort key)
+    // v34.21: the 6th panel dimension now controls the strictness of the OTHER 5
+    // dimensions (subscribers / date / duration / type / feature):
+    //   strict (0) = all 5 hard gates, unknown fails;
+    //   normal (1) = hard gates, unknown kept (v34.19 policy, default);
+    //   loose  (2) = 5 dims demoted to a soft ranking preference, never delete.
+    // Relevance itself is no longer user-selectable: the engine starts at strict
+    // and only relaxes when fewer than 5 hits survive (see SearchResultRefiner).
+    // Reuse the persisted REL_* codes (0/1/2) for backward-compatible storage.
     public static final int REL_STRICT = 0;
     public static final int REL_MEDIUM = 1;
     public static final int REL_LOOSE = 2;
+    public static final int STRICTNESS_STRICT = REL_STRICT;
+    public static final int STRICTNESS_NORMAL = REL_MEDIUM;
+    public static final int STRICTNESS_LOOSE = REL_LOOSE;
 
     // Sort (5 objective modes; composite is the weighted default, no "relevance" sort)
     public static final int SORT_COMPOSITE = 0;
@@ -120,7 +130,7 @@ public final class SearchFilterState {
         return feature == FEAT_4K || feature == FEAT_HDR ? feature : 0;
     }
 
-    /** v34.17: local keyword hard gate derived from the relevance level. */
+    /** v34.17/34.21: automatic relevance ladder bars (strict/medium/loose); never a sort key. */
     public static double minKeywordHardForRelevance(int relevance) {
         switch (relevance) {
             case REL_STRICT:

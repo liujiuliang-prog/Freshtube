@@ -206,8 +206,8 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
 
     @Override
     protected void focusOnResults() {
-        // v34.15: while folding/unfolding the filter panel, don't yank focus to results.
-        if (isFoldInProgress()) {
+        // v34.18: while opening/closing the filter dropdown, don't yank focus to results.
+        if (isDropdownTransition()) {
             return;
         }
         if (mSearchData.isFocusOnResultsEnabled() && !TextUtils.isEmpty(mNewQuery)) {
@@ -248,11 +248,13 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
             if (opt.isReset) {
                 resetFilterPanel();
                 mSearchPresenter.onResetAllFilters();
-            } else if (opt.isSummary) {
-                expandFilterPanel();
-            } else if (!opt.isLabel) {
+            } else if (opt.isDimension) {
+                toggleFilterDropdown(opt.dimension);
+            } else {
+                // Option chip chosen -> apply immediately, update row-0 caption, close dropdown.
                 updateFilterSelection(opt.dimension, opt.code);
                 mSearchPresenter.onFilterOptionSelected(opt.dimension, opt.code);
+                closeFilterDropdown(opt.dimension);
             }
         } else if (item instanceof Video) {
             mSearchPresenter.onVideoItemClicked((Video) item);

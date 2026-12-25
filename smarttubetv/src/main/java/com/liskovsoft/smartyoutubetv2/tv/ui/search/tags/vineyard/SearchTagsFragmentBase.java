@@ -60,11 +60,11 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     private ListRowPresenter mResultsPresenter;
     private TagPresenter mTagsPresenter;
     private SearchFilterPanel mFilterPanel;
-    // v34.15: collapsed summary bar vs expanded 6-row panel.
-    private boolean mFilterExpanded = true;
-    private boolean mFoldPending;
-    private boolean mFoldInProgress;
-    private final Handler mFoldHandler = new Handler(Looper.getMainLooper());
+    // v34.18: row 0 = 7 dimension capsules (always visible); row 1 = options of the
+    // active dimension (-1 = dropdown closed). No expand/collapse of a 7-row panel anymore.
+    private int mActiveDimension = -1;
+    private boolean mDropdownTransition;
+    private final Handler mDropdownHandler = new Handler(Looper.getMainLooper());
 
     private boolean mIsStopping;
     private SearchTagsProvider mSearchTagsProvider;
@@ -78,7 +78,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         mResultsPresenter = new CustomListRowPresenter();
         mResultsPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
         mFilterPanel = new SearchFilterPanel(getContext());
-        // Freshtube v34.13: 6 flat filter rows use a dedicated list-row presenter
+        // Freshtube v34.18: the 1-2 filter rows use a dedicated list-row presenter
         // (no row zoom so only chips zoom), while tags/result rows keep the original presenter.
         mResultsAdapter = new ArrayObjectAdapter(new PresenterSelector() {
             @Override
@@ -165,130 +165,185 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
     @Override
     protected int getPinnedTopRowCount() {
-        // v34.15: keep search bar visible while using the filter area (6 rows expanded,
-        // 1 row collapsed); once focus enters results, the bar hides as in Leanback.
+        // v34.18: keep the search bar + 1-2 filter rows visible while using the filter area.
         return filterRowCount();
     }
 
-    /** Number of leading rows occupied by the filter area in the current fold state. */
+    /** Number of leading rows occupied by the filter area (1 = dimension row, +1 when dropdown open). */
     private int filterRowCount() {
-        return mFilterExpanded ? SearchFilterState.DIM_COUNT : 1;
+        return mActiveDimension >= 0 ? 2 : 1;
     }
 
-    /** Freshtube v34.13/34.15: 6 flat filter rows (or 1 collapsed summary row) under the search bar. */
+    /** Freshtube v34.18: one always-visible row of 7 dimension capsules under the search bar. */
     private void attachFilterPanelRows() {
         if (mResultsAdapter == null) {
             return;
         }
-        List<ListRow> rows = mFilterPanel.buildRows();
-        for (int i = 0; i < rows.size(); i++) {
-            if (i < mResultsAdapter.size()) {
-                mResultsAdapter.replace(i, rows.get(i));
-            } else {
-                mResultsAdapter.add(rows.get(i));
-            }
+        ListRow dimensionRow = mFilterPanel.buildDimensionRow();
+        if (mResultsAdapter.size() > 0) {
+            mResultsAdapter.replace(0, dimensionRow);
+        } else {
+            mResultsAdapter.add(dimensionRow);
         }
-        mFilterExpanded = true;
+        mActiveDimension = -1;
     }
 
     /**
-     * v34.15 fold state machine (C primary + A fallback):
-     * - Focus leaves the filter area into results/history -> collapse to 1 summary row.
-     * - The collapsed summary row stays focusable so the user can see current filters
-     *   and tap "↺ 重置全部"; tapping the summary capsule expands back to 6 rows.
-     *   (Auto-expanding on focus arrival would make the summary/reset chips untappable.)
+     * v34.18 two-row dropdown state machine:
+     * - Row 0 holds all 7 dimension capsules ("频道订阅数:不限", "时间:今年", ...).
+     * - Tapping a dimension capsule opens Row 1 with that dimension's option chips,
+     *   and moves D-pad focus to the current option.
+     * - Choosing an option updates the caption in place, re-runs the search, and
+     *   closes Row 1, returning focus to row 0.
+     * - Moving focus past the filter area closes Row 1 and shifts selection up by 1.
      * All adapter mutations are posted one frame later to avoid RecyclerView-in-layout
-     * exceptions, and folded behind {@link #mFoldInProgress} so
-     * {@code focusOnResults()} cannot yank focus back to results.
+     * exceptions, guarded by {@link #mDropdownTransition} so callbacks cannot yank focus.
      */
-    private void syncFoldState(int position) {
-        if (mResultsAdapter == null || mFoldPending || mFoldInProgress || position < 0) {
+    private void syncDropdownState(int position) {
+        if (mResultsAdapter == null || mDropdownTransition || mActiveDimension < 0 || position < 0) {
             return;
         }
-        if (mFilterExpanded && position >= filterRowCount()) {
-            scheduleSetExpanded(false);
+        if (position >= filterRowCount()) {
+            final int focusedPos = position;
+            mDropdownTransition = true;
+            mDropdownHandler.post(() -> {
+                try {
+                    if (mActiveDimension >= 0 && mResultsAdapter.size() > 1) {
+                        mResultsAdapter.removeItems(1, 1);
+                        mFilterPanel.updateExpandedDimension(-1);
+                        mActiveDimension = -1;
+                        if (getRowsSupportFragment() != null) {
+                            getRowsSupportFragment().setSelectedPosition(Math.max(0, focusedPos - 1));
+                        }
+                    }
+                } finally {
+                    mDropdownHandler.post(() -> mDropdownTransition = false);
+                }
+            });
         }
     }
 
-    private void scheduleSetExpanded(final boolean expand) {
-        if (expand == mFilterExpanded) {
+    /** Tap a dimension capsule: open its option row (or close if already open). */
+    protected void toggleFilterDropdown(int dimension) {
+        if (mResultsAdapter == null || mDropdownTransition) {
             return;
         }
-        mFoldPending = true;
-        mFoldHandler.post(() -> {
-            mFoldPending = false;
-            mFoldInProgress = true;
+        if (mActiveDimension == dimension) {
+            closeFilterDropdown(dimension);
+            return;
+        }
+        final ListRow optionsRow = mFilterPanel.buildOptionsRow(dimension);
+        final int optionIndex = mFilterPanel.optionIndex(dimension, currentCodeOf(dimension));
+        mDropdownTransition = true;
+        mDropdownHandler.post(() -> {
             try {
-                setFilterExpanded(expand);
+                if (mResultsAdapter.size() > 1) {
+                    mResultsAdapter.replace(1, optionsRow);
+                } else {
+                    mResultsAdapter.add(1, optionsRow);
+                }
+                mActiveDimension = dimension;
+                mFilterPanel.updateExpandedDimension(dimension);
+                if (getRowsSupportFragment() != null) {
+                    getRowsSupportFragment().setSelectedPosition(1);
+                }
+                // Wait one frame for the row ViewHolder to be laid out before landing
+                // on the current option; otherwise focus defaults to the first chip.
+                mDropdownHandler.post(() -> {
+                    if (getRowsSupportFragment() == null) {
+                        return;
+                    }
+                    androidx.leanback.widget.RowPresenter.ViewHolder vh =
+                            getRowsSupportFragment().getRowViewHolder(1);
+                    if (vh instanceof androidx.leanback.widget.ListRowPresenter.ViewHolder) {
+                        androidx.leanback.widget.HorizontalGridView grid =
+                                ((androidx.leanback.widget.ListRowPresenter.ViewHolder) vh).getGridView();
+                        if (grid != null) {
+                            grid.setSelectedPosition(optionIndex);
+                        }
+                    }
+                });
             } finally {
-                // Let the queued mResultsChangedCallback observe mFoldInProgress first.
-                mFoldHandler.post(() -> mFoldInProgress = false);
+                mDropdownHandler.post(() -> mDropdownTransition = false);
             }
         });
     }
 
-    private void setFilterExpanded(boolean expand) {
-        if (mResultsAdapter == null || expand == mFilterExpanded) {
+    /** Close the dropdown and return focus to the dimension capsule that opened it. */
+    protected void closeFilterDropdown(int dimension) {
+        if (mResultsAdapter == null || mActiveDimension < 0 || mDropdownTransition) {
             return;
         }
-        if (expand) {
-            // 1 summary row -> 6 dimension rows; focus stays on index 0.
-            List<ListRow> rows = mFilterPanel.buildRows();
-            mResultsAdapter.replace(0, rows.get(0));
-            for (int i = 1; i < rows.size(); i++) {
-                mResultsAdapter.add(i, rows.get(i));
+        final int captionIndex = mFilterPanel.dimensionIndex(dimension);
+        mDropdownTransition = true;
+        mDropdownHandler.post(() -> {
+            try {
+                if (mResultsAdapter.size() > 1) {
+                    mResultsAdapter.removeItems(1, 1);
+                }
+                mFilterPanel.updateExpandedDimension(-1);
+                mActiveDimension = -1;
+                if (getRowsSupportFragment() != null) {
+                    getRowsSupportFragment().setSelectedPosition(0);
+                }
+                mDropdownHandler.post(() -> {
+                    if (getRowsSupportFragment() == null) {
+                        return;
+                    }
+                    androidx.leanback.widget.RowPresenter.ViewHolder vh =
+                            getRowsSupportFragment().getRowViewHolder(0);
+                    if (vh instanceof androidx.leanback.widget.ListRowPresenter.ViewHolder) {
+                        androidx.leanback.widget.HorizontalGridView grid =
+                                ((androidx.leanback.widget.ListRowPresenter.ViewHolder) vh).getGridView();
+                        if (grid != null) {
+                            grid.setSelectedPosition(captionIndex);
+                        }
+                    }
+                });
+            } finally {
+                mDropdownHandler.post(() -> mDropdownTransition = false);
             }
-            mFilterExpanded = true;
-        } else {
-            // 6 dimension rows -> 1 summary row; keep focus on the same result row.
-            int selected = getRowsSupportFragment() != null
-                    ? getRowsSupportFragment().getSelectedPosition() : SearchFilterState.DIM_COUNT;
-            int shift = SearchFilterState.DIM_COUNT - 1;
-            for (int i = SearchFilterState.DIM_COUNT - 1; i >= 1; i--) {
-                mResultsAdapter.removeItems(i, 1);
-            }
-            mFilterPanel.updateSummaryCapsule();
-            mResultsAdapter.replace(0, mFilterPanel.buildSummaryRow());
-            mFilterExpanded = false;
-            int newPos = Math.max(0, selected - shift);
-            if (getRowsSupportFragment() != null) {
-                getRowsSupportFragment().setSelectedPosition(newPos);
-            }
+        });
+    }
+
+    private int currentCodeOf(int dimension) {
+        SearchData data = getSearchData();
+        switch (dimension) {
+            case SearchFilterState.DIM_SUBSCRIBERS:
+                return data.getFilterSubscriberTier();
+            case SearchFilterState.DIM_DATE:
+                return data.getFilterDate();
+            case SearchFilterState.DIM_DURATION:
+                return data.getFilterDuration();
+            case SearchFilterState.DIM_TYPE:
+                return data.getFilterType();
+            case SearchFilterState.DIM_FEATURE:
+                return data.getFilterFeature();
+            case SearchFilterState.DIM_RELEVANCE:
+                return data.getFilterRelevance();
+            case SearchFilterState.DIM_SORT:
+                return data.getFilterSort();
+            default:
+                return -1;
         }
     }
 
-    /** v34.15 A fallback: tapping the summary capsule expands the panel. */
-    protected void expandFilterPanel() {
-        scheduleSetExpanded(true);
-    }
-
-    /** v34.15: inline "reset all" button -> clear all 6 dimensions and refresh visible rows. */
+    /** v34.18: "reset all" -> clear all 7 dimensions and refresh visible rows. */
     protected void resetFilterPanel() {
         if (mFilterPanel == null) {
             return;
         }
         mFilterPanel.resetAll();
-        if (mResultsAdapter == null || mResultsAdapter.size() == 0) {
-            return;
-        }
-        if (mFilterExpanded) {
-            List<ListRow> rows = mFilterPanel.buildRows();
-            for (int i = 0; i < rows.size() && i < mResultsAdapter.size(); i++) {
-                mResultsAdapter.replace(i, rows.get(i));
-            }
-        } else {
-            mResultsAdapter.replace(0, mFilterPanel.buildSummaryRow());
-        }
     }
 
-    protected boolean isFoldInProgress() {
-        return mFoldInProgress;
+    protected boolean isDropdownTransition() {
+        return mDropdownTransition;
     }
 
-    /** Update one dimension's selected chip in place, preserving focus. */
+    /** Update one dimension's row-0 caption in place, preserving focus. */
     protected void updateFilterSelection(int dimension, int selectedCode) {
         if (mFilterPanel != null) {
-            mFilterPanel.updateSelection(dimension, selectedCode);
+            mFilterPanel.updateDimensionCapsule(dimension);
         }
     }
 
@@ -331,7 +386,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         setOnItemViewSelectedListener((itemViewHolder, item, rowViewHolder, row) -> {
             int position = getRowsSupportFragment() != null
                     ? getRowsSupportFragment().getSelectedPosition() : -1;
-            syncFoldState(position);
+            syncDropdownState(position);
             onItemViewSelected(item);
         });
 
@@ -383,7 +438,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
     private void searchTaggedPosts(String query) {
         mSearchTagsAdapter.setTag(query);
-        // Freshtube v34.14: never clear the 6 filter rows here. v34.13 called
+        // Freshtube v34.14/34.18: never clear the filter rows here. v34.13 called
         // mResultsAdapter.clear(), which wiped the panel on every keystroke and
         // left only the history row under the search bar.
         clearNonFilterRows();
@@ -391,7 +446,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         performTagSearch(mSearchTagsAdapter);
     }
 
-    /** Remove every row except the always-visible 6 filter panel rows. */
+    /** Remove every row except the always-visible filter panel rows. */
     private void clearNonFilterRows() {
         if (mResultsAdapter == null) {
             return;

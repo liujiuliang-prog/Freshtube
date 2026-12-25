@@ -927,4 +927,9 @@
     <string name="filter_summary_prefix">Filters:</string>
     <string name="filter_summary_any">Filters: Any</string>
     <string name="filter_summary_reset">↺ Reset</string>
+    <!-- Freshtube v34.20 subtitle refinement -->
+    <string name="subtitle_refine_category">Subtitle polish</string>
+    <string name="subtitle_refine_off">Off</string>
+    <string name="subtitle_refine_standard">Standard · clean noise &amp; fix terms</string>
+    <string name="subtitle_refine_strict">Strict · also drop fillers</string>
 </resources>

@@ -923,4 +923,9 @@
     <string name="filter_summary_prefix">筛选:</string>
     <string name="filter_summary_any">筛选: 不限</string>
     <string name="filter_summary_reset">↺ 重置</string>
+    <!-- Freshtube v34.20 subtitle refinement -->
+    <string name="subtitle_refine_category">字幕精校</string>
+    <string name="subtitle_refine_off">关闭</string>
+    <string name="subtitle_refine_standard">标准 · 去噪音与专名纠偏</string>
+    <string name="subtitle_refine_strict">严格 · 额外去口癖</string>
 </resources>

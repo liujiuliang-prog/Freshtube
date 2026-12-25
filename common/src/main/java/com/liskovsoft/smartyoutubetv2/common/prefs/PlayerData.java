@@ -101,6 +101,11 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     private final Runnable mPersistStateInt = this::persistStateInt;
     private boolean mIsLegacyCodecsForced;
     private boolean mIsAudioDelayEnabled;
+    /** Freshtube v34.20: local subtitle refinement (L0/L1). 0=off, 1=standard, 2=strict. */
+    private int mSubtitleRefineMode;
+    public static final int SUBTITLE_REFINE_OFF = 0;
+    public static final int SUBTITLE_REFINE_STANDARD = 1;
+    public static final int SUBTITLE_REFINE_STRICT = 2;
 
     private static class SpeedItem {
         public String channelId;
@@ -619,6 +624,15 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         persistState();
     }
 
+    public int getSubtitleRefineMode() {
+        return mSubtitleRefineMode;
+    }
+
+    public void setSubtitleRefineMode(int mode) {
+        mSubtitleRefineMode = mode;
+        persistState();
+    }
+
     public int getAudioDelayMs() {
         return mAudioDelayMs;
     }
@@ -847,6 +861,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mLastAudioLanguages = Helpers.parseStrList(split, 60);
         mIsVideoFlipEnabled = Helpers.parseBoolean(split, 61, false);
         mIsAudioDelayEnabled = Helpers.parseBoolean(split, 62, false);
+        mSubtitleRefineMode = Helpers.parseInt(split, 63, SUBTITLE_REFINE_OFF);
 
         if (speeds != null) {
             for (String speedSpec : speeds) {
@@ -884,7 +899,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
                 mIsNumberKeySeekEnabled, mIsSkip24RateEnabled, mAfrPauseMs, mIsLiveChatEnabled, mLastSubtitleFormats, mLastSpeed, mRotationAngle,
                 mZoomPercents, mPlaybackMode, mAudioLanguage, mSubtitleLanguage, mEnabledSubtitlesPerChannel, mIsSubtitlesPerChannelEnabled,
                 mIsSpeedPerChannelEnabled, Helpers.mergeArray(mSpeeds.values().toArray()), mPitch, mIsSkipShortsEnabled, mLastAudioLanguages,
-                mIsVideoFlipEnabled, mIsAudioDelayEnabled
+                mIsVideoFlipEnabled, mIsAudioDelayEnabled, mSubtitleRefineMode
         ));
     }
 

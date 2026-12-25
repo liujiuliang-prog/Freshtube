@@ -113,6 +113,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     private ExoPlayerController mExoPlayerController;
     private ExoPlayerInitializer mPlayerInitializer;
     private SubtitleManager mSubtitleManager;
+    /** Freshtube v34.20: latest video title, used to seed the subtitle refiner's domain. */
+    private String mCurrentVideoTitle;
     private DebugInfoManager mDebugInfoManager;
     private UriBackgroundManager mBackgroundManager;
     private RowsSupportFragment mRowsSupportFragment;
@@ -513,6 +515,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         if (mSubtitleManager == null) {
             mSubtitleManager = new SubtitleManager(getView().findViewById(R.id.leanback_subtitles));
+            mSubtitleManager.beginSession(mCurrentVideoTitle);
 
             // subs renderer
             if (mPlayer.getTextComponent() != null) {
@@ -838,6 +841,10 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     @Override
     public void setVideo(Video video) {
         mExoPlayerController.setVideo(video);
+        mCurrentVideoTitle = video != null ? video.getTitle() : null;
+        if (mSubtitleManager != null) {
+            mSubtitleManager.beginSession(mCurrentVideoTitle);
+        }
 
         if (mPlayerGlue != null && video != null) {
             // Preserve player formatting

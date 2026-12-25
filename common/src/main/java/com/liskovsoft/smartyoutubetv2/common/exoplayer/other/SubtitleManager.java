@@ -17,6 +17,7 @@ import com.google.android.exoplayer2.text.TextOutput;
 import com.google.android.exoplayer2.ui.SubtitleView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleRefiner;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -32,6 +33,8 @@ public class SubtitleManager implements TextOutput, OnDataChange {
     private final AppPrefs mPrefs;
     private final PlayerData mPlayerData;
     private CharSequence subsBuffer;
+    /** Freshtube v34.20: local L0/L1 subtitle refiner, reset per playback session. */
+    private final SubtitleRefiner mRefiner = new SubtitleRefiner();
 
     public static class SubtitleStyle {
         public final int nameResId;
@@ -69,11 +72,42 @@ public class SubtitleManager implements TextOutput, OnDataChange {
         configureSubtitleView();
     }
 
+    /** Start a new playback session: reset term memory and infer domain from the video title. */
+    public void beginSession(String videoTitle) {
+        mRefiner.beginSession(videoTitle);
+    }
+
     @Override
     public void onCues(List<Cue> cues) {
         if (mSubtitleView != null) {
-            mSubtitleView.setCues(forceCenterAlignment(cues));
+            List<Cue> aligned = forceCenterAlignment(cues);
+            mSubtitleView.setCues(refineCues(aligned));
         }
+    }
+
+    /**
+     * Freshtube v34.20: apply local L0/L1 refinement to each cue's text in place
+     * (1:1 cue mapping — never changes cue count, order or timing). Purely
+     * synchronous, so no first-frame blocking and no stale-batch risk on Seek.
+     * When refinement is off, this is a no-op.
+     */
+    private List<Cue> refineCues(List<Cue> cues) {
+        int mode = mPlayerData.getSubtitleRefineMode();
+        if (mode == PlayerData.SUBTITLE_REFINE_OFF || cues == null || cues.isEmpty()) {
+            return cues;
+        }
+        boolean strict = mode == PlayerData.SUBTITLE_REFINE_STRICT;
+        List<Cue> result = new ArrayList<>(cues.size());
+        for (Cue cue : cues) {
+            CharSequence text = cue.text;
+            if (text != null) {
+                CharSequence refined = mRefiner.refine(text.toString(), strict);
+                result.add(new Cue(refined)); // sub centered by default, same as forceCenterAlignment
+            } else {
+                result.add(cue);
+            }
+        }
+        return result;
     }
 
     public void show(boolean show) {

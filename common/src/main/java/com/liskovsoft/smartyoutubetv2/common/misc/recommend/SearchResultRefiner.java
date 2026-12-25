@@ -301,16 +301,19 @@ public final class SearchResultRefiner {
                 return false;
             }
         } else if (cfg.videoForm == 2) {
-            boolean shortByFlag = c.isShorts;
-            boolean shortByDuration = c.durationSec > 0 && c.durationSec < cfg.maxShortVideoSec;
-            if (!shortByFlag && !shortByDuration) {
+            // v34.19: unknown isShorts + unknown duration must NOT be hard-deleted.
+            // Only drop when we can prove the video is long (>=4 min and not a Short).
+            if (c.durationSec >= cfg.maxShortVideoSec && !c.isShorts) {
                 return false;
             }
         }
-        // v34.13: hard creator subscriber gate. Unknown/hidden subscriber count
-        // cannot be proven to meet the threshold, so it is dropped (no silent relax).
+        // v34.19: hard creator subscriber gate. Only drop channels whose subscriber
+        // count is KNOWN and below the threshold. Unknown/hidden (-1) is kept and
+        // demoted by the ranking engine, consistent with the time-window policy
+        // ("cannot prove it fails" must never become "prove it fails"). Previously
+        // -1 < 10000 silently wiped every candidate when enrichment failed/timed out.
         if (cfg.minSubscriberCount > 0) {
-            if (c.subscriberCount < cfg.minSubscriberCount) {
+            if (c.subscriberCount >= 0 && c.subscriberCount < cfg.minSubscriberCount) {
                 return false;
             }
         }
@@ -480,6 +483,9 @@ public final class SearchResultRefiner {
             return 1.0;
         }
         Set<String> qTokens = tokenize(q);
+        // Bilingual/synonym expansion only for the loose gate: expanding the query
+        // token set enlarges the denominator of coverage(), so applying it to the
+        // medium/strict gates would dilute genuine title hits and cause false drops.
         if (level >= 2) {
             qTokens = expandBilingual(qTokens);
         }
@@ -490,13 +496,21 @@ public final class SearchResultRefiner {
         Set<String> dTokens = tokenize(d);
         double titleCov = coverage(qTokens, tTokens);
         double descCov = coverage(qTokens, dTokens);
-        double score = 0.8 * titleCov + 0.2 * descCov;
-        if (level == 0) {
-            // Strict: title coverage dominant, no description-only padding.
+        // v34.19: relevance is a binary admission gate (never a sort key), so we
+        // take the best of title / description coverage instead of a weighted sum
+        // with a 0.35 cap. Previously 0.8*titleCov+0.2*descCov with a 0.35 cap made
+        // a strong description-only match score <=0.2 < 0.45, so "medium" silently
+        // required a title hit. Three tiers:
+        //   strict (0): title coverage only, bar 0.75
+        //   medium (1): max(titleCov, 0.6*descCov), bar 0.45
+        //   loose  (2): max(titleCov, 0.8*descCov) + bilingual expansion, bar 0.25
+        double score;
+        if (level <= 0) {
             score = titleCov;
-        }
-        if (titleCov <= 0.0 && score > 0.35) {
-            score = 0.35; // description-only matches never outrank a genuine title hit
+        } else if (level == 1) {
+            score = Math.max(titleCov, 0.6 * descCov);
+        } else {
+            score = Math.max(titleCov, 0.8 * descCov);
         }
         return score;
     }

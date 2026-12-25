@@ -473,6 +473,17 @@ public class SearchSupportFragment extends Fragment {
         VerticalGridView list = mRowsSupportFragment.getVerticalGridView();
         int mContainerListAlignTop =
                 getResources().getDimensionPixelSize(R.dimen.lb_search_browse_rows_align_top);
+        // Freshtube v34.19: the search bar is a fixed frame that must never be
+        // covered by scrolling rows (mouse wheel / D-pad). Reserve the top area
+        // with padding + clipToPadding so no row can scroll into the search bar
+        // band (27dp margin + 60dp bar ≈ 87dp), while the preferred alignment of
+        // the first row stays at mContainerListAlignTop (147dp) below it.
+        int searchBarFrameHeight = getResources().getDimensionPixelSize(
+                R.dimen.lb_search_bar_padding_top)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top) / 2;
+        list.setPadding(0, searchBarFrameHeight, 0, list.getPaddingBottom());
+        list.setClipToPadding(true);
         list.setItemAlignmentOffset(0);
         list.setItemAlignmentOffsetPercent(VerticalGridView.ITEM_ALIGN_OFFSET_PERCENT_DISABLED);
         list.setWindowAlignmentOffset(mContainerListAlignTop);
@@ -876,10 +887,14 @@ public class SearchSupportFragment extends Fragment {
     }
 
     void updateSearchBarVisibility() {
-        int position = mRowsSupportFragment != null ? mRowsSupportFragment.getSelectedPosition() : -1;
+        // Freshtube v34.19: the search bar is a fixed top frame and stays visible
+        // while scrolling results (paddingTop on the results grid reserves its band).
+        // Previously it was hidden once focus passed getPinnedTopRowCount(), which
+        // fought with the reserved top padding and let filter rows overlap the bar.
         try {
-            mSearchBar.setVisibility(position <= getPinnedTopRowCount() || mResultAdapter == null
-                    || mResultAdapter.size() == 0 ? View.VISIBLE : View.GONE);
+            if (mSearchBar != null && mSearchBar.getVisibility() != View.VISIBLE) {
+                mSearchBar.setVisibility(View.VISIBLE);
+            }
         } catch (NullPointerException e) {
             // Fatal Exception: java.lang.NullPointerException
             // Attempt to invoke interface method 'void android.view.autofill.IAutoFillManager.addClient(android.view.autofill

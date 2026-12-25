@@ -184,6 +184,22 @@ public final class SearchCalibration {
         final int hard = userOptions & ~sortMask();
         List<Integer> opts = new ArrayList<>();
         opts.add(userOptions);
+        // v34.19: single-dimension coverage fallback. The static sParams table only
+        // encodes a handful of multi-condition combinations; for most multi-condition
+        // selections toParams(userOptions) is null, so the primary query returns an
+        // unfiltered relevance pool and the local AND gate can wipe every candidate.
+        // Emit one single-dimension query per locked hard dimension (all of which DO
+        // have native sp codes) so the candidate pool covers each constraint. Local
+        // Step 0 still ANDs every constraint exactly, so coverage never loosens the
+        // final result.
+        int[] singleDims = new int[]{
+                hard & dateMask(), hard & durationMask(),
+                hard & typeMask(), hard & featureMask()};
+        for (int single : singleDims) {
+            if (single != 0 && !opts.contains(single)) {
+                opts.add(single);
+            }
+        }
         if (profile != null) {
             for (SearchRankProfile.Dimension d : profile.orderedDimensions()) {
                 int sortBit = sortBitFor(d);
@@ -268,6 +284,15 @@ public final class SearchCalibration {
                 | SearchOptions.DURATION_OVER_20;
     }
 
+    private static int typeMask() {
+        return SearchOptions.TYPE_VIDEO | SearchOptions.TYPE_CHANNEL
+                | SearchOptions.TYPE_PLAYLIST | SearchOptions.TYPE_MOVIE;
+    }
+
+    private static int featureMask() {
+        return SearchOptions.FEATURE_LIVE | SearchOptions.FEATURE_4K | SearchOptions.FEATURE_HDR;
+    }
+
     private static int sortMask() {
         return SearchOptions.SORT_BY_UPLOAD_DATE | SearchOptions.SORT_BY_VIEW_COUNT
                 | SearchOptions.SORT_BY_RATING;
@@ -276,7 +301,9 @@ public final class SearchCalibration {
     /** Translate the user's duration filter into a deterministic client-side second window. */
     public static int[] durationWindowSec(int options) {
         if ((options & SearchOptions.DURATION_UNDER_4) != 0) {
-            return new int[]{-1, 4 * 60};
+            // v34.19: "< 4 min" (<=239s), strictly complementary to the long-video
+            // gate (>=240s). Previously <=240 overlapped long-video at exactly 240s.
+            return new int[]{-1, 4 * 60 - 1};
         }
         if ((options & SearchOptions.DURATION_BETWEEN_4_20) != 0) {
             return new int[]{4 * 60, 20 * 60};
@@ -287,22 +314,30 @@ public final class SearchCalibration {
         return new int[]{-1, -1};
     }
 
-    /** Translate the user's upload-date filter into a deterministic client-side day window. */
+    /**
+     * Translate the user's upload-date filter into a deterministic client-side day
+     * window. v34.19: the server-side {@code sp} upload-date filter is authoritative;
+     * the client only drops a result when its age is *clearly* beyond the window,
+     * with a few days of grace to absorb natural-month/year vs rolling-day and
+     * timezone boundary differences. "Last hour" / "today" are trusted to the
+     * server entirely (returning -1 avoids the old maxAgeDays=0 cross-midnight
+     * / timezone deletion of videos the server legitimately returned as today).
+     */
     public static int timeWindowDays(int options) {
         if ((options & SearchOptions.UPLOAD_DATE_LAST_HOUR) != 0) {
-            return 0;
+            return -1; // hour precision unavailable client-side; trust server sp
         }
         if ((options & SearchOptions.UPLOAD_DATE_TODAY) != 0) {
-            return 0;
+            return -1; // natural-day boundary handled by server sp
         }
         if ((options & SearchOptions.UPLOAD_DATE_THIS_WEEK) != 0) {
-            return 7;
+            return 9;  // 7 + 2 grace days
         }
         if ((options & SearchOptions.UPLOAD_DATE_THIS_MONTH) != 0) {
-            return 30;
+            return 33; // 30 + 3 grace days (natural month can be 31 days)
         }
         if ((options & SearchOptions.UPLOAD_DATE_THIS_YEAR) != 0) {
-            return 365;
+            return 368; // 365 + 3 grace days (leap years / timezone)
         }
         return -1; // no explicit window
     }

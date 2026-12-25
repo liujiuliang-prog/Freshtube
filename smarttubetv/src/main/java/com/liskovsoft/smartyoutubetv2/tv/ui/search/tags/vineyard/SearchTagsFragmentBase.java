@@ -436,15 +436,34 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         searchTaggedPosts(searchQuery);
     }
 
+    /**
+     * v34.19: defer tag (suggestion/history) refresh one frame. onQueryTextChange
+     * fires per keystroke while the soft keyboard triggers relayout; mutating
+     * mResultsAdapter synchronously here threw "Cannot call this method while
+     * RecyclerView is computing a layout or scrolling" -> crash back to home.
+     */
     private void searchTaggedPosts(String query) {
-        mSearchTagsAdapter.setTag(query);
-        // Freshtube v34.14/34.18: never clear the filter rows here. v34.13 called
-        // mResultsAdapter.clear(), which wiped the panel on every keystroke and
-        // left only the history row under the search bar.
-        clearNonFilterRows();
-        mSearchTagsAdapter.clear();
-        performTagSearch(mSearchTagsAdapter);
+        mDropdownHandler.removeCallbacks(mSearchTagsRunnable);
+        mSearchTagsRunnable = () -> {
+            if (mIsStopping || !isAdded() || mResultsAdapter == null) {
+                return;
+            }
+            try {
+                mSearchTagsAdapter.setTag(query);
+                // Freshtube v34.14/34.18: never clear the filter rows here. v34.13
+                // called mResultsAdapter.clear(), which wiped the panel on every
+                // keystroke and left only the history row under the search bar.
+                clearNonFilterRows();
+                mSearchTagsAdapter.clear();
+                performTagSearch(mSearchTagsAdapter);
+            } catch (IllegalStateException e) {
+                Log.w(TAG, "searchTaggedPosts skipped during layout: %s", e.getMessage());
+            }
+        };
+        mDropdownHandler.post(mSearchTagsRunnable);
     }
+
+    private Runnable mSearchTagsRunnable;
 
     /** Remove every row except the always-visible filter panel rows. */
     private void clearNonFilterRows() {
@@ -473,10 +492,22 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
         String query = adapter.getAdapterOptions().get(PaginationAdapter.KEY_TAG);
         mSearchTagsProvider.search(query, results -> {
-            adapter.addAllItems(results);
-            attachAdapter(tagsRowIndex(), adapter);
-            // Same suggestions in the keyboard
-            //displayCompletions(toCompletions(results));
+            // v34.19: post to main thread; the provider callback may arrive while
+            // RecyclerView is laying out, and direct add caused crash-to-home.
+            mDropdownHandler.post(() -> {
+                if (mIsStopping || !isAdded() || mResultsAdapter == null) {
+                    return;
+                }
+                try {
+                    adapter.addAllItems(results);
+                    // History / suggestions row sits directly below the filter rows.
+                    attachAdapter(tagsRowIndex(), adapter);
+                    // Same suggestions in the keyboard
+                    //displayCompletions(toCompletions(results));
+                } catch (IllegalStateException e) {
+                    Log.w(TAG, "performTagSearch skipped during layout: %s", e.getMessage());
+                }
+            });
         });
     }
 

@@ -381,7 +381,7 @@ public class SearchResultRefinerTest {
     // ---------------- v34.13 hard gates: subscriber tier & long/short video ----------------
 
     @Test
-    public void subscriberGate_10K_dropsSmallAndUnknownChannels() {
+    public void subscriberGate_10K_dropsKnownSmallKeepsUnknown() {
         SearchResultRefiner.Config cfg = new SearchResultRefiner.Config();
         cfg.minSubscriberCount = 10_000;
         SearchResultRefiner.Candidate big = c("big", "EUV光刻机中国突破", "", 5);
@@ -389,11 +389,13 @@ public class SearchResultRefinerTest {
         SearchResultRefiner.Candidate small = c("small", "EUV光刻机中国解读", "", 5);
         small.subscriberCount = 5_210;
         SearchResultRefiner.Candidate hidden = c("hidden", "EUV光刻机中国分析", "", 5);
-        hidden.subscriberCount = -1;
+        hidden.subscriberCount = -1; // enrichment failed / hidden: cannot prove it fails
 
         SearchResultRefiner.Result r = SearchResultRefiner.refine(
                 Arrays.asList(big, small, hidden), "EUV光刻机中国", NOW, cfg);
-        assertEquals(1, r.items.size());
+        // v34.19: unknown subscriber count is KEPT (demoted by rank), only the
+        // known-small channel is hard-dropped. Prevents all-empty when enrichment fails.
+        assertEquals(2, r.items.size());
         assertEquals("big", r.items.get(0).id);
     }
 

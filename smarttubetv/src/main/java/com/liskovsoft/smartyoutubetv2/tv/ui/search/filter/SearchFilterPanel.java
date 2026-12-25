@@ -34,7 +34,9 @@ public class SearchFilterPanel {
         mRowPresenter = new ListRowPresenter(FocusHighlight.ZOOM_FACTOR_NONE);
         mRowPresenter.setSelectEffectEnabled(false);
         float density = context.getResources().getDisplayMetrics().density;
-        mRowPresenter.setRowHeight((int) (60 * density));
+        // v34.19: tight row height to match compact chips (was 60dp); eliminates the
+        // large gap between the dimension row and the on-demand option row.
+        mRowPresenter.setRowHeight((int) (48 * density));
         mChipPresenter = new FilterOptionPresenter();
     }
 

@@ -217,4 +217,85 @@ public class SearchSortEngineTest {
         assertEquals("聊聊 #AI 的未来", SearchResultRefiner.stripTrailingTags("聊聊 #AI 的未来"));
         assertEquals("干货分享", SearchResultRefiner.stripTrailingTags("干货分享 #光刻机 #euv #中国 #芯片"));
     }
+
+    // ---------------- v34.19: empty-result root-cause fixes ----------------
+
+    @Test
+    public void v3419_unknownSubscribersSurviveEnrichmentFailure() {
+        SearchResultRefiner.Config cfg = gate(SearchFilterState.REL_MEDIUM);
+        cfg.minSubscriberCount = 100_000;
+        SearchResultRefiner.Candidate unknown = c("unknown", "中国EUV光刻机原型诞生内幕", 30);
+        unknown.subscriberCount = -1; // ChannelSubscriberResolver failed / timed out
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(unknown), "euv光刻机中国", NOW, cfg);
+        assertEquals("unknown subscriber count must not be hard-deleted", 1, r.items.size());
+    }
+
+    @Test
+    public void v3419_mediumAcceptsDescriptionOnlyMatch() {
+        SearchResultRefiner.Config cfg = gate(SearchFilterState.REL_MEDIUM);
+        // Title has no query token; description head is fully on-topic.
+        SearchResultRefiner.Candidate descOnly = c("desc", "独家内幕", 5);
+        descOnly.description = "中国首次公布EUV光刻机光源样机 详细解读";
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(descOnly), "euv光刻机中国", NOW, cfg);
+        assertEquals("medium gate must allow strong description-only match (>=0.45)", 1, r.items.size());
+    }
+
+    @Test
+    public void v3419_strictStillRequiresTitleHit() {
+        SearchResultRefiner.Config cfg = gate(SearchFilterState.REL_STRICT);
+        SearchResultRefiner.Candidate descOnly = c("desc", "独家内幕", 5);
+        descOnly.description = "中国首次公布EUV光刻机光源样机 详细解读";
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(descOnly), "euv光刻机中国", NOW, cfg);
+        assertTrue("strict gate (0.75) must still reject description-only", r.items.isEmpty());
+    }
+
+    @Test
+    public void v3419_shortVideoWithUnknownDurationNotDeleted() {
+        SearchResultRefiner.Config cfg = gate(SearchFilterState.REL_MEDIUM);
+        cfg.videoForm = 2; // short video
+        SearchResultRefiner.Candidate unknownDur = c("unknown", "EUV光刻机快讯", 5);
+        unknownDur.durationSec = 0;
+        unknownDur.isShorts = false;
+        SearchResultRefiner.Result r = SearchResultRefiner.refine(
+                Arrays.asList(unknownDur), "EUV光刻机", NOW, cfg);
+        assertEquals("unknown duration + unknown isShorts must not be hard-deleted", 1, r.items.size());
+    }
+
+    @Test
+    public void v3419_timeWindowGraceAndServerTrust() {
+        assertEquals("last hour trusted to server", -1,
+                SearchCalibration.timeWindowDays(com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_LAST_HOUR));
+        assertEquals("today trusted to server", -1,
+                SearchCalibration.timeWindowDays(com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_TODAY));
+        assertEquals("month has grace days", 33,
+                SearchCalibration.timeWindowDays(com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_THIS_MONTH));
+        assertEquals("year has grace days", 368,
+                SearchCalibration.timeWindowDays(com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_THIS_YEAR));
+        int[] under4 = SearchCalibration.durationWindowSec(
+                com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.DURATION_UNDER_4);
+        assertEquals("4-min bucket is strictly <240s", 239, under4[1]);
+    }
+
+    @Test
+    public void v3419_conditionMatrixCoversLockedDimensions() {
+        int userOptions = com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_THIS_MONTH
+                | com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.DURATION_OVER_20;
+        int[] matrix = SearchCalibration.buildConditionMatrix(
+                userOptions, SearchIntents.Intent.BALANCED);
+        boolean hasDateOnly = false;
+        boolean hasDurationOnly = false;
+        for (int o : matrix) {
+            if (o == com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.UPLOAD_DATE_THIS_MONTH) {
+                hasDateOnly = true;
+            }
+            if (o == com.liskovsoft.mediaserviceinterfaces.data.SearchOptions.DURATION_OVER_20) {
+                hasDurationOnly = true;
+            }
+        }
+        assertTrue("matrix must include a single-date coverage query", hasDateOnly);
+        assertTrue("matrix must include a single-duration coverage query", hasDurationOnly);
+    }
 }

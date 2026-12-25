@@ -926,5 +926,5 @@
     <!-- Freshtube v34.15/34.17 collapsed summary bar -->
     <string name="filter_summary_prefix">Filters:</string>
     <string name="filter_summary_any">Filters: Any</string>
-    <string name="filter_summary_reset">↺ Reset all</string>
+    <string name="filter_summary_reset">↺ Reset</string>
 </resources>

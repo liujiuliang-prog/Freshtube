@@ -33,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.RecommendStateData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import io.reactivex.Observable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.schedulers.Schedulers;
 
@@ -286,17 +287,30 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                     .onErrorResumeNext(Observable.<SearchCalibration.TaggedGroup>empty()));
         }
 
+        final int conditionCount = optionMatrix.length;
         final long startedAt = System.currentTimeMillis();
+        // Freshtube v34.19: RxHelper.fromCallable already delivers on the main thread.
+        // Calibration (incl. ChannelSubscriberResolver.enrich, which blocks on network
+        // metadata fetches) MUST run off the main thread, otherwise typing a keyword
+        // freezes the UI / triggers ANR and bounces back to Home. Do the heavy work on
+        // IO, then switch back to main only for View / Toast / RecyclerView updates.
         mLoadAction = Observable.merge(queries)
                 .toList()
+                .observeOn(Schedulers.io())
+                .map(tagged -> new CalibrationRun(
+                        tagged,
+                        SearchCalibration.calibrateTagged(
+                                getContext(), searchText, tagged, userOptions, intent, profile),
+                        conditionCount, startedAt))
+                .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
-                        tagged -> {
+                        run -> {
                             try {
                                 if (getView() == null) {
                                     return;
                                 }
                                 boolean anyData = false;
-                                for (SearchCalibration.TaggedGroup t : tagged) {
+                                for (SearchCalibration.TaggedGroup t : run.tagged) {
                                     if (t != null && t.groups != null && !t.groups.isEmpty()) {
                                         anyData = true;
                                         break;
@@ -306,14 +320,13 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                                     return;
                                 }
 
-                                SearchCalibration.CalibratedResult calibrated = SearchCalibration.calibrateTagged(
-                                        getContext(), searchText, tagged, userOptions, intent, profile);
+                                SearchCalibration.CalibratedResult calibrated = run.calibrated;
 
                                 Log.d(TAG, "Search '%s': intent=%s rankProfile=%s conditions=%d raw=%d -> %d, strength=%s, fallback=%s, %dms",
                                         searchText, intent, SearchRankProfile.describe(profile),
-                                        optionMatrix.length, calibrated.rawCount,
+                                        run.conditionCount, calibrated.rawCount,
                                         calibrated.items.size(), calibrated.appliedStrength,
-                                        calibrated.fellBack, System.currentTimeMillis() - startedAt);
+                                        calibrated.fellBack, System.currentTimeMillis() - run.startedAt);
 
                                 if (calibrated.bannedQuery) {
                                     return;
@@ -325,7 +338,7 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                                     // user's explicit filters. Stay honest instead of injecting
                                     // off-window / off-keyword items to avoid a blank list.
                                     Log.w(TAG, "Search '%s': no exact match under user constraints (intent=%s, conditions=%d)",
-                                            searchText, intent, optionMatrix.length);
+                                            searchText, intent, run.conditionCount);
                                     getView().showCalibrationSummary(CalibrationSummary.briefEmptyLine(
                                             getContext().getString(R.string.search_cal_no_exact_match),
                                             constraintLabels, joiner));
@@ -361,6 +374,23 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                 );
     }
 
+    /** Carries tagged native responses + calibrated result across the IO -> main thread hop. */
+    private static final class CalibrationRun {
+        final List<SearchCalibration.TaggedGroup> tagged;
+        final SearchCalibration.CalibratedResult calibrated;
+        final int conditionCount;
+        final long startedAt;
+
+        CalibrationRun(List<SearchCalibration.TaggedGroup> tagged,
+                       SearchCalibration.CalibratedResult calibrated,
+                       int conditionCount, long startedAt) {
+            this.tagged = tagged;
+            this.calibrated = calibrated;
+            this.conditionCount = conditionCount;
+            this.startedAt = startedAt;
+        }
+    }
+
     private void continueGroup(VideoGroup group) {
         if (RxHelper.isAnyActionRunning(mScrollAction)) {
             return;
@@ -379,34 +409,39 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         ContentService contentService = getContentService();
 
         mScrollAction = contentService.continueGroupObserve(mediaGroup)
+                .observeOn(Schedulers.io())
+                .map(continueMediaGroup -> {
+                    // FreshTube: calibrate continuation pages too, so scrolling
+                    // doesn't reintroduce duplicates, blocked or off-window items.
+                    Set<String> existing = new HashSet<>();
+                    for (Video v : group.getVideos()) {
+                        if (v.videoId != null) {
+                            existing.add(v.videoId);
+                        }
+                    }
+                    SearchCalibration.CalibratedResult cal = SearchCalibration.calibrate(
+                            getContext(), mSearchText,
+                            Collections.singletonList(continueMediaGroup), currentSearchOptions(),
+                            SearchCalibration.getIntent(getContext()));
+                    List<MediaItem> fresh = new ArrayList<>();
+                    if (!cal.bannedQuery) {
+                        for (MediaItem item : cal.items) {
+                            String id = item.getVideoId();
+                            if (id != null && !existing.add(id)) {
+                                continue;
+                            }
+                            fresh.add(item);
+                        }
+                    }
+                    return VideoGroup.from(group, VideoGroup.from(continueMediaGroup, fresh));
+                })
+                .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
-                        continueMediaGroup -> {
-                            // FreshTube: calibrate continuation pages too, so scrolling
-                            // doesn't reintroduce duplicates, blocked or off-window items.
-                            Set<String> existing = new HashSet<>();
-                            for (Video v : group.getVideos()) {
-                                if (v.videoId != null) {
-                                    existing.add(v.videoId);
-                                }
+                        newGroup -> {
+                            if (getView() != null) {
+                                getView().updateSearch(newGroup);
+                                mBrowseProcessor.process(newGroup);
                             }
-                            SearchCalibration.CalibratedResult cal = SearchCalibration.calibrate(
-                                    getContext(), mSearchText,
-                                    Collections.singletonList(continueMediaGroup), currentSearchOptions(),
-                                    SearchCalibration.getIntent(getContext()));
-                            List<MediaItem> fresh = new ArrayList<>();
-                            if (!cal.bannedQuery) {
-                                for (MediaItem item : cal.items) {
-                                    String id = item.getVideoId();
-                                    if (id != null && !existing.add(id)) {
-                                        continue;
-                                    }
-                                    fresh.add(item);
-                                }
-                            }
-                            VideoGroup newGroup = VideoGroup.from(group,
-                                    VideoGroup.from(continueMediaGroup, fresh));
-                            getView().updateSearch(newGroup);
-                            mBrowseProcessor.process(newGroup);
                         },
                         error -> {
                             Log.e(TAG, "continueGroup error: %s", error.getMessage());

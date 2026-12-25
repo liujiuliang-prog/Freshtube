@@ -95,10 +95,16 @@ public final class ChannelSubscriberResolver {
                     }
                 }));
             }
+            // One shared deadline for the whole enrichment pass. Using TOTAL_TIMEOUT_MS
+            // per future can stack up to 40s (40 channels / 4 workers) and stall search.
+            long deadline = System.currentTimeMillis() + TOTAL_TIMEOUT_MS;
             for (int i = 0; i < tasks.size(); i++) {
                 String channelId = tasks.get(i).getKey();
+                long remaining = deadline - System.currentTimeMillis();
                 try {
-                    long subs = futures.get(i).get(TOTAL_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    long subs = remaining > 0
+                            ? futures.get(i).get(remaining, TimeUnit.MILLISECONDS)
+                            : -1L;
                     sCache.put(channelId, subs);
                 } catch (Exception e) {
                     sCache.put(channelId, -1L);

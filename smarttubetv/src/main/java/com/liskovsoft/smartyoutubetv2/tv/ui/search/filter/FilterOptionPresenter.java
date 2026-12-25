@@ -39,16 +39,18 @@ public class FilterOptionPresenter extends Presenter {
         mFocusedBg = ContextCompat.getColor(ctx, R.color.card_selected_background_yellow);
         mFocusedText = ContextCompat.getColor(ctx, R.color.card_selected_text_black);
         float density = ctx.getResources().getDisplayMetrics().density;
-        mCornerRadius = (int) (16 * density);
-        mChipHeight = (int) (48 * density);
-        mChipPaddingH = (int) (18 * density);
+        mCornerRadius = (int) (12 * density);
+        // v34.19: compact chips so all 7 dimension capsules + reset fit on one line
+        // without crowding the soft keyboard / suggestions / history rows.
+        mChipHeight = (int) (40 * density);
+        mChipPaddingH = (int) (12 * density);
 
         TextView view = new TextView(ctx);
         view.setFocusable(true);
         view.setFocusableInTouchMode(false);
         view.setMinHeight(mChipHeight);
         view.setPadding(mChipPaddingH, 0, mChipPaddingH, 0);
-        view.setTextSize(22);
+        view.setTextSize(18);
         view.setSingleLine(true);
         view.setGravity(android.view.Gravity.CENTER);
 
@@ -78,8 +80,8 @@ public class FilterOptionPresenter extends Presenter {
         view.setText(opt.label);
         view.setFocusable(true);
         view.setPadding(mChipPaddingH, 0, mChipPaddingH, 0);
-        // v34.18: dimension capsules (7 on one line) and reset are slightly smaller.
-        view.setTextSize(opt.isDimension ? 20 : (opt.isReset ? 18 : 22));
+        // v34.19: one notch smaller so 7 dimension capsules + reset fit on one line.
+        view.setTextSize(opt.isDimension ? 16 : (opt.isReset ? 15 : 18));
         applyStyle(view, opt, view.hasFocus());
     }
 

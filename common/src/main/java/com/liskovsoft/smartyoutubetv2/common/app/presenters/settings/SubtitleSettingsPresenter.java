@@ -7,8 +7,10 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslator;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
+import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
@@ -38,6 +40,7 @@ public class SubtitleSettingsPresenter extends BasePresenter<Void> {
         appendSubtitleSizeCategory(settingsPresenter);
         appendSubtitlePositionCategory(settingsPresenter);
         appendSubtitleRefineCategory(settingsPresenter);
+        appendSubtitleByokCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.subtitle_category_title));
     }
@@ -103,6 +106,85 @@ public class SubtitleSettingsPresenter extends BasePresenter<Void> {
                     current == pair[0]));
         }
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.subtitle_refine_category), options);
+    }
+
+    /**
+     * Freshtube v34.24: BYOK translation on/off + four editable fields.
+     * Toggle is a two-option radio category; each field is a single button
+     * whose description shows the current value. Tapping opens SimpleEditDialog
+     * (centered, TV remote friendly); API key uses password masking.
+     * Only takes effect when enabled AND endpoint + key are filled in.
+     */
+    private void appendSubtitleByokCategory(AppDialogPresenter settingsPresenter) {
+        boolean enabled = mPlayerData.isSubtitleTranslationEnabled();
+        List<OptionItem> toggle = new ArrayList<>();
+        toggle.add(UiOptionItem.from(getContext().getString(R.string.subtitle_byok_off),
+                option -> {
+                    mPlayerData.setSubtitleTranslationEnabled(false);
+                    Utils.showPlayerControls(getContext(), false);
+                }, !enabled));
+        toggle.add(UiOptionItem.from(getContext().getString(R.string.subtitle_byok_on),
+                option -> {
+                    mPlayerData.setSubtitleTranslationEnabled(true);
+                    Utils.showPlayerControls(getContext(), false);
+                }, enabled));
+        settingsPresenter.appendRadioCategory(
+                getContext().getString(R.string.subtitle_byok_category), toggle);
+
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.subtitle_byok_endpoint),
+                valueDesc(mPlayerData.getSubtitleTranslationEndpoint(), R.string.subtitle_byok_endpoint_desc),
+                option -> SimpleEditDialog.showWithDesc(getContext(),
+                        getContext().getString(R.string.subtitle_byok_endpoint),
+                        getContext().getString(R.string.subtitle_byok_endpoint_desc),
+                        SubtitleTranslator.DEFAULT_ENDPOINT,
+                        mPlayerData.getSubtitleTranslationEndpoint(),
+                        val -> {
+                            mPlayerData.setSubtitleTranslationEndpoint(val);
+                            return true;
+                        })));
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.subtitle_byok_apikey),
+                mPlayerData.getSubtitleTranslationApiKey().isEmpty()
+                        ? getContext().getString(R.string.subtitle_byok_apikey_desc)
+                        : "••••••••",
+                option -> SimpleEditDialog.showPassword(getContext(),
+                        getContext().getString(R.string.subtitle_byok_apikey),
+                        mPlayerData.getSubtitleTranslationApiKey(),
+                        val -> {
+                            mPlayerData.setSubtitleTranslationApiKey(val);
+                            return true;
+                        })));
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.subtitle_byok_model),
+                valueDesc(mPlayerData.getSubtitleTranslationModel(), R.string.subtitle_byok_model_desc),
+                option -> SimpleEditDialog.showWithDesc(getContext(),
+                        getContext().getString(R.string.subtitle_byok_model),
+                        getContext().getString(R.string.subtitle_byok_model_desc),
+                        SubtitleTranslator.DEFAULT_MODEL,
+                        mPlayerData.getSubtitleTranslationModel(),
+                        val -> {
+                            mPlayerData.setSubtitleTranslationModel(val);
+                            return true;
+                        })));
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.subtitle_byok_lang),
+                valueDesc(mPlayerData.getSubtitleTranslationTargetLang(), R.string.subtitle_byok_lang_desc),
+                option -> SimpleEditDialog.showWithDesc(getContext(),
+                        getContext().getString(R.string.subtitle_byok_lang),
+                        getContext().getString(R.string.subtitle_byok_lang_desc),
+                        SubtitleTranslator.DEFAULT_TARGET_LANG,
+                        mPlayerData.getSubtitleTranslationTargetLang(),
+                        val -> {
+                            mPlayerData.setSubtitleTranslationTargetLang(val);
+                            return true;
+                        })));
+    }
+
+    private CharSequence valueDesc(String current, int hintResId) {
+        return current == null || current.isEmpty()
+                ? getContext().getString(hintResId)
+                : current;
     }
 
     private void appendMoreSubtitlesSwitch(AppDialogPresenter settingsPresenter) {

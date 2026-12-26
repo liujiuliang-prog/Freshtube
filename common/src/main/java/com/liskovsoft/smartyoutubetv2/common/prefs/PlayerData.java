@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
 import android.os.Build.VERSION;
+import android.util.Base64;
 
 import androidx.annotation.NonNull;
 
@@ -18,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SubtitleManager.Sub
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.ExoFormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.MediaTrack;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslator;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -106,6 +108,13 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     public static final int SUBTITLE_REFINE_OFF = 0;
     public static final int SUBTITLE_REFINE_STANDARD = 1;
     public static final int SUBTITLE_REFINE_STRICT = 2;
+    /** Freshtube v34.24: BYOK translation settings (packed into one Base64 field at index 64). */
+    private boolean mSubtitleTranslationEnabled;
+    private String mSubtitleTranslationEndpoint = SubtitleTranslator.DEFAULT_ENDPOINT;
+    private String mSubtitleTranslationApiKey = "";
+    private String mSubtitleTranslationModel = SubtitleTranslator.DEFAULT_MODEL;
+    private String mSubtitleTranslationTargetLang = SubtitleTranslator.DEFAULT_TARGET_LANG;
+    private static final String BYOK_SEP = "\u0001";
 
     private static class SpeedItem {
         public String channelId;
@@ -633,6 +642,92 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         persistState();
     }
 
+    // ---- Freshtube v34.24: BYOK subtitle translation ----
+
+    public boolean isSubtitleTranslationEnabled() {
+        return mSubtitleTranslationEnabled;
+    }
+
+    public void setSubtitleTranslationEnabled(boolean enabled) {
+        mSubtitleTranslationEnabled = enabled;
+        persistState();
+    }
+
+    public String getSubtitleTranslationEndpoint() {
+        return mSubtitleTranslationEndpoint;
+    }
+
+    public void setSubtitleTranslationEndpoint(String endpoint) {
+        mSubtitleTranslationEndpoint = endpoint == null ? "" : endpoint.trim();
+        persistState();
+    }
+
+    public String getSubtitleTranslationApiKey() {
+        return mSubtitleTranslationApiKey;
+    }
+
+    public void setSubtitleTranslationApiKey(String apiKey) {
+        mSubtitleTranslationApiKey = apiKey == null ? "" : apiKey.trim();
+        persistState();
+    }
+
+    public String getSubtitleTranslationModel() {
+        return mSubtitleTranslationModel;
+    }
+
+    public void setSubtitleTranslationModel(String model) {
+        mSubtitleTranslationModel = model == null ? "" : model.trim();
+        persistState();
+    }
+
+    public String getSubtitleTranslationTargetLang() {
+        return mSubtitleTranslationTargetLang;
+    }
+
+    public void setSubtitleTranslationTargetLang(String lang) {
+        mSubtitleTranslationTargetLang = lang == null ? "" : lang.trim();
+        persistState();
+    }
+
+    /** Pack BYOK settings into a single delimiter-safe Base64 string. */
+    private String packByok() {
+        String raw = (mSubtitleTranslationEnabled ? "1" : "0") + BYOK_SEP
+                + safe(mSubtitleTranslationEndpoint) + BYOK_SEP
+                + safe(mSubtitleTranslationApiKey) + BYOK_SEP
+                + safe(mSubtitleTranslationModel) + BYOK_SEP
+                + safe(mSubtitleTranslationTargetLang);
+        return Base64.encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+    }
+
+    private void unpackByok(String packed) {
+        mSubtitleTranslationEnabled = false;
+        mSubtitleTranslationEndpoint = SubtitleTranslator.DEFAULT_ENDPOINT;
+        mSubtitleTranslationApiKey = "";
+        mSubtitleTranslationModel = SubtitleTranslator.DEFAULT_MODEL;
+        mSubtitleTranslationTargetLang = SubtitleTranslator.DEFAULT_TARGET_LANG;
+        if (packed == null || packed.isEmpty()) {
+            return;
+        }
+        try {
+            String raw = new String(Base64.decode(packed, Base64.NO_WRAP), java.nio.charset.StandardCharsets.UTF_8);
+            String[] parts = raw.split(java.util.regex.Pattern.quote(BYOK_SEP), -1);
+            if (parts.length < 5) {
+                return;
+            }
+            mSubtitleTranslationEnabled = "1".equals(parts[0]);
+            if (!parts[1].isEmpty()) mSubtitleTranslationEndpoint = parts[1];
+            mSubtitleTranslationApiKey = parts[2];
+            if (!parts[3].isEmpty()) mSubtitleTranslationModel = parts[3];
+            if (!parts[4].isEmpty()) mSubtitleTranslationTargetLang = parts[4];
+        } catch (Exception e) {
+            // corrupt blob -> keep defaults
+        }
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s.replace(BYOK_SEP, "");
+    }
+
     public int getAudioDelayMs() {
         return mAudioDelayMs;
     }
@@ -862,6 +957,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mIsVideoFlipEnabled = Helpers.parseBoolean(split, 61, false);
         mIsAudioDelayEnabled = Helpers.parseBoolean(split, 62, false);
         mSubtitleRefineMode = Helpers.parseInt(split, 63, SUBTITLE_REFINE_OFF);
+        unpackByok(Helpers.parseStr(split, 64));
 
         if (speeds != null) {
             for (String speedSpec : speeds) {
@@ -899,7 +995,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
                 mIsNumberKeySeekEnabled, mIsSkip24RateEnabled, mAfrPauseMs, mIsLiveChatEnabled, mLastSubtitleFormats, mLastSpeed, mRotationAngle,
                 mZoomPercents, mPlaybackMode, mAudioLanguage, mSubtitleLanguage, mEnabledSubtitlesPerChannel, mIsSubtitlesPerChannelEnabled,
                 mIsSpeedPerChannelEnabled, Helpers.mergeArray(mSpeeds.values().toArray()), mPitch, mIsSkipShortsEnabled, mLastAudioLanguages,
-                mIsVideoFlipEnabled, mIsAudioDelayEnabled, mSubtitleRefineMode
+                mIsVideoFlipEnabled, mIsAudioDelayEnabled, mSubtitleRefineMode, packByok()
         ));
     }
 

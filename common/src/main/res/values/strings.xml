@@ -932,4 +932,18 @@
     <string name="subtitle_refine_off">Off</string>
     <string name="subtitle_refine_standard">Standard · clean noise &amp; fix terms</string>
     <string name="subtitle_refine_strict">Strict · also drop fillers</string>
+    <!-- Freshtube v34.24 BYOK subtitle translation -->
+    <string name="subtitle_byok_category">Subtitle translation (BYOK)</string>
+    <string name="subtitle_byok_off">Off · original subtitles</string>
+    <string name="subtitle_byok_on">On · translate via your API key</string>
+    <string name="subtitle_byok_endpoint">API endpoint</string>
+    <string name="subtitle_byok_endpoint_desc">OpenAI-compatible base URL, e.g. https://api.openai.com/v1</string>
+    <string name="subtitle_byok_apikey">API key</string>
+    <string name="subtitle_byok_apikey_desc">Stored locally on this device only. Never shared.</string>
+    <string name="subtitle_byok_model">Model</string>
+    <string name="subtitle_byok_model_desc">e.g. gpt-4o-mini</string>
+    <string name="subtitle_byok_lang">Target language</string>
+    <string name="subtitle_byok_lang_desc">e.g. 简体中文 / English</string>
+    <string name="subtitle_byok_configure">Configure API</string>
+    <string name="subtitle_byok_configure_desc">Endpoint, key, model, language</string>
 </resources>

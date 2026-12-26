@@ -18,12 +18,17 @@ import com.google.android.exoplayer2.ui.SubtitleView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleRefiner;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslationClient;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslator;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 public class SubtitleManager implements TextOutput, OnDataChange {
     private static final String TAG = SubtitleManager.class.getSimpleName();
@@ -35,6 +40,22 @@ public class SubtitleManager implements TextOutput, OnDataChange {
     private CharSequence subsBuffer;
     /** Freshtube v34.20: local L0/L1 subtitle refiner, reset per playback session. */
     private final SubtitleRefiner mRefiner = new SubtitleRefiner();
+
+    /** Freshtube v34.24: BYOK translation state (all touched on main thread except executor). */
+    private final SubtitleTranslator.Cache mTranslationCache = new SubtitleTranslator.Cache();
+    private final ExecutorService mTranslateExecutor = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "FreshtubeSubtitleTranslate");
+            t.setDaemon(true);
+            return t;
+        }
+    });
+    private int mSessionId = 0;
+    private int mTranslationFailures = 0;
+    private long mTranslationCooldownUntil = 0;
+    private long mLastTranslationRequestMs = 0;
+    private String mCurrentBatchKey = "";
 
     public static class SubtitleStyle {
         public final int nameResId;
@@ -72,17 +93,145 @@ public class SubtitleManager implements TextOutput, OnDataChange {
         configureSubtitleView();
     }
 
-    /** Start a new playback session: reset term memory and infer domain from the video title. */
+    /** Start a new playback session: reset term memory, translation cache and stale-batch guard. */
     public void beginSession(String videoTitle) {
         mRefiner.beginSession(videoTitle);
+        mSessionId++;
+        mTranslationCache.clear();
+        mTranslationFailures = 0;
+        mTranslationCooldownUntil = 0;
+        mCurrentBatchKey = "";
     }
 
     @Override
     public void onCues(List<Cue> cues) {
         if (mSubtitleView != null) {
             List<Cue> aligned = forceCenterAlignment(cues);
-            mSubtitleView.setCues(refineCues(aligned));
+            List<Cue> refined = refineCues(aligned);
+            mSubtitleView.setCues(refined);
+            maybeTranslate(refined);
         }
+    }
+
+    /**
+     * Freshtube v34.24: BYOK translation, fully asynchronous.
+     *
+     * <p>The synchronous path above always shows refined source text first —
+     * zero first-frame impact, 1:1 cue count/order/timing. When translation is
+     * enabled and configured, a single background thread translates the batch;
+     * on completion we post back to the main thread and only apply if the
+     * session and batch are unchanged (Seek / track switch safe). Any failure
+     * or empty translation keeps the original text (never blanks). Consecutive
+     * failures trigger a cooldown so a bad key/network doesn't spin requests.</p>
+     */
+    private void maybeTranslate(List<Cue> refined) {
+        if (refined == null || refined.isEmpty()) {
+            return;
+        }
+        SubtitleTranslator.Config cfg = buildTranslationConfig();
+        if (cfg == null || !cfg.isUsable()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < mTranslationCooldownUntil) {
+            return;
+        }
+        // Min interval between requests to avoid hammering user's key on rapid cue updates.
+        if (now - mLastTranslationRequestMs < 250) {
+            return;
+        }
+
+        List<String> sources = new ArrayList<>(refined.size());
+        StringBuilder key = new StringBuilder();
+        for (Cue cue : refined) {
+            String text = cue.text == null ? "" : cue.text.toString();
+            sources.add(text);
+            key.append(text).append('\n');
+        }
+        String batchKey = key.toString();
+        if (batchKey.equals(mCurrentBatchKey)) {
+            return; // same batch already requested
+        }
+
+        // Fast path: every line already cached -> apply synchronously, no network.
+        List<String> cached = lookupCache(sources);
+        if (cached != null) {
+            mCurrentBatchKey = batchKey;
+            applyTranslatedCues(refined, cached);
+            return;
+        }
+
+        mCurrentBatchKey = batchKey;
+        mLastTranslationRequestMs = now;
+        final int session = mSessionId;
+        final String expectedBatch = batchKey;
+        final List<Cue> snapshot = new ArrayList<>(refined);
+
+        mTranslateExecutor.execute(() -> {
+            List<String> translated = SubtitleTranslationClient.translate(cfg, sources);
+            if (mSubtitleView == null) {
+                return;
+            }
+            mSubtitleView.post(() -> {
+                if (session != mSessionId || !expectedBatch.equals(mCurrentBatchKey)) {
+                    return; // stale: Seek / new video / new cues arrived
+                }
+                if (translated == null || translated.size() != snapshot.size()) {
+                    onTranslationFailed();
+                    return;
+                }
+                mTranslationFailures = 0;
+                for (int i = 0; i < sources.size(); i++) {
+                    mTranslationCache.put(sources.get(i), translated.get(i));
+                }
+                applyTranslatedCues(snapshot, translated);
+            });
+        });
+    }
+
+    private void onTranslationFailed() {
+        mTranslationFailures++;
+        if (mTranslationFailures >= 3) {
+            mTranslationCooldownUntil = System.currentTimeMillis() + 30_000L;
+            mTranslationFailures = 0;
+        }
+    }
+
+    /** Return cached translations for all lines, or null if any line is missing. */
+    private List<String> lookupCache(List<String> sources) {
+        List<String> result = new ArrayList<>(sources.size());
+        for (String s : sources) {
+            String cached = mTranslationCache.get(s);
+            if (cached == null) {
+                return null;
+            }
+            result.add(cached);
+        }
+        return result;
+    }
+
+    /** Rebuild cues 1:1 with translated text (same count/order, no timing change in ExoPlayer 2.10.6). */
+    private void applyTranslatedCues(List<Cue> original, List<String> translated) {
+        if (mSubtitleView == null || translated.size() != original.size()) {
+            return;
+        }
+        List<Cue> result = new ArrayList<>(original.size());
+        for (int i = 0; i < original.size(); i++) {
+            String t = translated.get(i);
+            result.add(new Cue(t == null || t.isEmpty() ? original.get(i).text : t));
+        }
+        mSubtitleView.setCues(result);
+    }
+
+    private SubtitleTranslator.Config buildTranslationConfig() {
+        if (!mPlayerData.isSubtitleTranslationEnabled()) {
+            return null;
+        }
+        return new SubtitleTranslator.Config(
+                mPlayerData.getSubtitleTranslationEndpoint(),
+                mPlayerData.getSubtitleTranslationApiKey(),
+                mPlayerData.getSubtitleTranslationModel(),
+                mPlayerData.getSubtitleTranslationTargetLang());
     }
 
     /**

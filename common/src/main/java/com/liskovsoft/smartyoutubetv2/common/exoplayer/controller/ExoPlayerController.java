@@ -375,7 +375,11 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
 
         boolean isPlayPressed = Player.STATE_READY == playbackState && playWhenReady;
         boolean isPausePressed = Player.STATE_READY == playbackState && !playWhenReady;
-        boolean isPlaybackEnded = Player.STATE_ENDED == playbackState && playWhenReady;
+        // Freshtube v34.22: STATE_ENDED alone means the stream reached its end.
+        // Requiring playWhenReady here could silently drop onPlayEnd() when the
+        // flag flips to false at the tail, leaving the player frozen on the last
+        // frame instead of continuing to the next video. mIsEnded guards repeats.
+        boolean isPlaybackEnded = Player.STATE_ENDED == playbackState;
         boolean isBuffering = Player.STATE_BUFFERING == playbackState && playWhenReady;
 
         // Fix chapters (seek and play) after playback ends

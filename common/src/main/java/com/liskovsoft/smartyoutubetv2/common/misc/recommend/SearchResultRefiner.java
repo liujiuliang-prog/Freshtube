@@ -275,31 +275,49 @@ public final class SearchResultRefiner {
             return new Result(base, false, cfg.strength, false);
         }
 
+        // Freshtube v34.22: decide the relevance level PURELY from keyword-relevance
+        // hits, decoupled from the 5 panel dimensions (especially subscriber count).
+        // Whether relevance must relax is a property of "how hard is this query",
+        // not of "which subscriber / time / duration bucket the user picked".
+        // Previously matchesDimensionChoice() was applied inside the level loop, so
+        // a stricter subscriber gate (>10万) could drop strict hits below 5, relax
+        // to loose, and pull in weakly relevant high-subscriber videos — breaking the
+        // invariant that >10万 results are a subset of >1万 results.
         int[] levels = {SearchFilterState.REL_STRICT,
                 SearchFilterState.REL_MEDIUM, SearchFilterState.REL_LOOSE};
         int appliedLevel = levels[0];
-        List<Candidate> pool = null;
         for (int level : levels) {
             double bar = SearchFilterState.minKeywordHardForRelevance(level);
-            List<Candidate> hits = new ArrayList<>();
+            int relevantHits = 0;
             for (Candidate c : base) {
                 c.keywordScore = relevanceScore(c.title, c.description, query, level);
-                if (c.keywordScore < bar) {
-                    continue;
+                if (c.keywordScore >= bar) {
+                    relevantHits++;
                 }
-                if (!matchesDimensionChoice(c, cfg)) {
-                    continue;
-                }
-                hits.add(c);
             }
-            pool = hits;
             appliedLevel = level;
-            if (hits.size() >= cfg.autoRelevanceMinHits) {
+            if (relevantHits >= cfg.autoRelevanceMinHits) {
                 break; // enough strict hits: stop relaxing
             }
         }
         cfg.appliedRelevanceLevel = appliedLevel;
-        if (pool == null || pool.isEmpty()) {
+
+        // Apply the full 5-dimension hard gate (including subscriber count) ONCE,
+        // at the single chosen relevance level. Stricter subscriber buckets now
+        // only remove items from the same pool -> strict subset invariant holds.
+        double finalBar = SearchFilterState.minKeywordHardForRelevance(appliedLevel);
+        List<Candidate> pool = new ArrayList<>();
+        for (Candidate c : base) {
+            c.keywordScore = relevanceScore(c.title, c.description, query, appliedLevel);
+            if (c.keywordScore < finalBar) {
+                continue;
+            }
+            if (!matchesDimensionChoice(c, cfg)) {
+                continue;
+            }
+            pool.add(c);
+        }
+        if (pool.isEmpty()) {
             return new Result(Collections.<Candidate>emptyList(), false, cfg.strength, false);
         }
 

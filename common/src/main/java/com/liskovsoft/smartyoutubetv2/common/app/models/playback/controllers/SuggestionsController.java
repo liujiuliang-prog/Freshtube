@@ -303,9 +303,43 @@ public class SuggestionsController extends BasePlayerController {
             result = mNextSectionVideo;
         } else if (getVideo().nextMediaItem != null) {
             result = Video.from(getVideo().nextMediaItem);
+        } else {
+            // Freshtube v34.22: hard fallback "by the window you came from".
+            // mNextSectionVideo is gated by isSectionPlaylistEnabled() (default
+            // requires >350MB heap) and nextMediaItem may be absent, so on many
+            // devices ALL/SHUFFLE ended up with getNext()==null -> stopped after
+            // one video. Walk the current VideoGroup in order instead. Playlist
+            // queue still wins (highest priority above).
+            result = getNextFromGroup(getVideo());
         }
 
         return result;
+    }
+
+    /**
+     * Freshtube v34.22: mirror of {@link #getPreviousFromGroup(Video)} — returns the
+     * next playable video AFTER {@code current} inside the same window/row/group
+     * (home channel row, subscriptions row, search results row, playlist group…).
+     * Pure function over the {@link VideoGroup}; no network, no settings gate.
+     */
+    static Video getNextFromGroup(Video current) {
+        if (current == null) {
+            return null;
+        }
+        VideoGroup group = current.getGroup();
+        if (group == null || group.isEmpty()) {
+            return null;
+        }
+        boolean found = false;
+        for (Video item : group.getVideos()) {
+            if (found && item.hasVideo() && !item.isUpcoming) {
+                return item;
+            }
+            if (item.equals(current)) {
+                found = true;
+            }
+        }
+        return null;
     }
 
     public Video getPrevious() {

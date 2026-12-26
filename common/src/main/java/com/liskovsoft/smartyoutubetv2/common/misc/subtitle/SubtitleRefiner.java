@@ -28,6 +28,13 @@ import java.util.regex.Pattern;
  * Bilingual two-line rendering (原文+译文) requires a second subtitle source
  * (dual-track fetch or L2 BYOK translation) and is intentionally deferred to a
  * later release — this class never fabricates a translation.</p>
+ *
+ * <p>Freshtube v34.23 (trial refinement): expand ASR noise markers, standalone
+ * fillers and domain term tables, and add conservative punctuation / fullwidth
+ * normalization for 10-foot readability. This is the common local pre-pass that
+ * any future translation mode (local / BYOK / online) benefits from: cleaner
+ * source text means fewer wasted tokens and more consistent term matching.
+ * Still zero network, zero API keys, zero first-frame impact, 1:1 cue mapping.</p>
  */
 public final class SubtitleRefiner {
     public static final int DOMAIN_GENERAL = 0;
@@ -38,14 +45,20 @@ public final class SubtitleRefiner {
 
     /** Standalone ASR noise markers, e.g. [Music], (Applause), [咳嗽]. */
     private static final Pattern NOISE_MARKER = Pattern.compile(
-            "(?i)[\\[\\(]\\s*(music|applause|laughter|laughing|cough(?:ing)?|silence|inaudible|" +
-            "background noise|cheering|whispering|beeping|music playing|" +
-            "音乐|掌声|笑声|咳嗽|静音|听不清|背景噪音|欢呼)\\s*[\\]\\)]");
+            "(?i)[\\[\\(（【]\\s*(music(?: playing)?|applause|laughter|laughing|cough(?:ing)?|" +
+            "silence|inaudible|background noise|cheering|whispering|beeping|" +
+            "doorbell|knock(?:ing)?|footsteps|sigh(?:ing)?|instrumental|theme song|" +
+            "static|feedback|" +
+            "音乐|背景音乐|掌声|笑声|咳嗽|静音|听不清|背景噪音|欢呼|" +
+            "门铃|门铃声|敲门|敲门声|脚步声|叹气|杂音)\\s*[\\]\\)）】]");
 
     /** Filler words removed only when they stand alone as a fragment. */
     private static final Pattern STANDALONE_FILLER = Pattern.compile(
-            "(?i)^\\s*(uh+|um+|erm+|eh+|ah+|you know|well,?|" +
-            "えーと|えっと|あの|うーん|まあ)\\s*[,.]?\\s*$");
+            "(?i)^\\s*(uh+|um+|erm+|eh+|ah+|hmm+|you know|well,?|like,?|" +
+            "えーと|えっと|あの|うーん|まあ|那个|就是|呃|嗯|啊|额)\\s*[,，.]?\\s*$");
+
+    /** Repeated punctuation collapse (keep ellipsis '...' / '……' intact). */
+    private static final Pattern REPEATED_PUNCT = Pattern.compile("([!！?？,，。、;；:：.])\\1{1,}");
 
     /** Term correction table: domain -> (mishearing lowercase -> canonical). */
     private static final Map<Integer, Map<String, String>> DOMAIN_TERMS = buildDomainTerms();
@@ -100,11 +113,50 @@ public final class SubtitleRefiner {
         }
         String result = stripNoise(raw, strict);
         result = correctTerms(result, mDomain, mTermMemory);
+        result = normalizePunctuation(result);
         // Graceful degradation: never blank the subtitle area.
         if (result.trim().isEmpty()) {
             return raw;
         }
         return result;
+    }
+
+    /**
+     * v34.23: conservative punctuation / fullwidth normalization for 10-foot
+     * readability. Collapses repeated punctuation (preserving ellipsis), turns
+     * fullwidth ASCII letters/digits into halfwidth, and removes stray space
+     * before CJK punctuation. Never alters wording or drops cues.
+     */
+    public static String normalizePunctuation(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            // Fullwidth ASCII letters (Ａ-Ｚ, ａ-ｚ) and digits (０-９) -> halfwidth.
+            if ((c >= '\uFF21' && c <= '\uFF3A') || (c >= '\uFF41' && c <= '\uFF5A')
+                    || (c >= '\uFF10' && c <= '\uFF19')) {
+                out.append((char) (c - 0xFEE0));
+            } else {
+                out.append(c);
+            }
+        }
+        String result = out.toString();
+        // Collapse repeated punctuation except a 3-dot ellipsis ("...").
+        Matcher m = REPEATED_PUNCT.matcher(result);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String run = m.group();
+            String first = run.substring(0, 1);
+            String replacement = first.equals(".") && run.length() >= 3 ? "..." : first;
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        result = sb.toString();
+        // Remove stray space around CJK punctuation, e.g. "你好 ， 世界" -> "你好，世界".
+        result = result.replaceAll("\\s+([，。！？：；、）】])", "$1");
+        return result.replaceAll("([，。！？：；、（【])\\s+", "$1");
     }
 
     /** Strip noise markers (and, in strict mode, standalone fillers); keep line structure. */
@@ -250,6 +302,7 @@ public final class SubtitleRefiner {
         general.put("open ai", "OpenAI");
         general.put("chat gpt", "ChatGPT");
         general.put("you tube", "YouTube");
+        general.put("git hub", "GitHub");
         all.put(DOMAIN_GENERAL, general);
 
         Map<String, String> tech = new HashMap<>();
@@ -263,20 +316,47 @@ public final class SubtitleRefiner {
         tech.put("kubernetes", "Kubernetes");
         tech.put("docker", "Docker");
         tech.put("android", "Android");
+        tech.put("linux", "Linux");
+        tech.put("python", "Python");
+        tech.put("java script", "JavaScript");
+        tech.put("javascript", "JavaScript");
+        tech.put("git hub", "GitHub");
+        tech.put("github", "GitHub");
+        tech.put("nvidia", "NVIDIA");
+        tech.put("amd", "AMD");
+        tech.put("intel", "Intel");
+        tech.put("tsmc", "TSMC");
+        tech.put("gpt", "GPT");
+        tech.put("api", "API");
+        tech.put("sdk", "SDK");
+        tech.put("gpu", "GPU");
+        tech.put("cpu", "CPU");
         all.put(DOMAIN_TECH, tech);
 
         Map<String, String> finance = new HashMap<>();
         finance.put("nasdaq", "NASDAQ");
         finance.put("bitcoin", "Bitcoin");
+        finance.put("ethereum", "Ethereum");
         finance.put("etf", "ETF");
+        finance.put("cpi", "CPI");
+        finance.put("gdp", "GDP");
         all.put(DOMAIN_FINANCE, finance);
 
         Map<String, String> medical = new HashMap<>();
         medical.put("covid", "COVID-19");
         medical.put("mrna", "mRNA");
+        medical.put("fda", "FDA");
+        medical.put("dna", "DNA");
+        medical.put("rna", "RNA");
         all.put(DOMAIN_MEDICAL, medical);
 
-        all.put(DOMAIN_SPORTS, Collections.<String, String>emptyMap());
+        Map<String, String> sports = new HashMap<>();
+        sports.put("nba", "NBA");
+        sports.put("nfl", "NFL");
+        sports.put("f1", "F1");
+        sports.put("uefa", "UEFA");
+        sports.put("fifa", "FIFA");
+        all.put(DOMAIN_SPORTS, sports);
         return all;
     }
 

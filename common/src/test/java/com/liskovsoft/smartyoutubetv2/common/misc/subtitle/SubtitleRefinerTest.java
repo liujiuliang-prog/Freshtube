@@ -118,4 +118,64 @@ public class SubtitleRefinerTest {
         assertEquals("我们", SubtitleRefiner.toSimplified("我們"));
         assertEquals("华为", SubtitleRefiner.toSimplified("華為"));
     }
+
+    // ---- v34.23 trial refinement ----
+
+    @Test
+    public void v23_noiseMarker_fullwidthBracketsAndAmbience() {
+        assertEquals("Let's go.", SubtitleRefiner.stripNoise("【音乐】Let's go."));
+        assertEquals("Hello", SubtitleRefiner.stripNoise("（掌声）Hello"));
+        assertEquals("Look!", SubtitleRefiner.stripNoise("[Doorbell] Look!"));
+        assertEquals("OK", SubtitleRefiner.stripNoise("[敲门声] OK"));
+    }
+
+    @Test
+    public void v23_strictMode_chineseStandaloneFillers() {
+        SubtitleRefiner refiner = new SubtitleRefiner();
+        refiner.beginSession("test");
+        assertEquals("开始吧", refiner.refine("[Music]\n嗯\n开始吧", true));
+        // Standard mode keeps standalone Chinese filler.
+        assertEquals("嗯\n开始吧", refiner.refine("[Music]\n嗯\n开始吧", false));
+    }
+
+    @Test
+    public void v23_normalizePunctuation_collapseRepeatsAndFullwidthAscii() {
+        assertEquals("Really!", SubtitleRefiner.normalizePunctuation("Really!!!"));
+        assertEquals("Wait?", SubtitleRefiner.normalizePunctuation("Wait???"));
+        assertEquals("Wait...", SubtitleRefiner.normalizePunctuation("Wait...."));
+        assertEquals("Wait...", SubtitleRefiner.normalizePunctuation("Wait..."));
+        assertEquals("A1", SubtitleRefiner.normalizePunctuation("Ａ１"));
+        assertEquals("你好，世界", SubtitleRefiner.normalizePunctuation("你好 ， 世界"));
+        assertEquals("OK！", SubtitleRefiner.normalizePunctuation("OK！！！"));
+    }
+
+    @Test
+    public void v23_normalizePunctuation_preservesEllipsisAndSinglePunct() {
+        assertEquals("你好……", SubtitleRefiner.normalizePunctuation("你好……"));
+        assertEquals("Hello, world.", SubtitleRefiner.normalizePunctuation("Hello, world."));
+    }
+
+    @Test
+    public void v23_domainTerms_expandedButNoFalsePositivesOnCommonWords() {
+        String tech = SubtitleRefiner.correctTerms(
+                "We use python and kubernetes with nvidia gpu.",
+                SubtitleRefiner.DOMAIN_TECH, new HashMap<String, String>());
+        assertEquals("We use Python and Kubernetes with NVIDIA GPU.", tech);
+        // Common English words must not be mangled just because they appear in a term key.
+        assertEquals("He hurt his arm and fed the dog.", SubtitleRefiner.correctTerms(
+                "He hurt his arm and fed the dog.",
+                SubtitleRefiner.DOMAIN_TECH, new HashMap<String, String>()));
+        assertEquals("He hurt his arm and fed the dog.", SubtitleRefiner.correctTerms(
+                "He hurt his arm and fed the dog.",
+                SubtitleRefiner.DOMAIN_FINANCE, new HashMap<String, String>()));
+    }
+
+    @Test
+    public void v23_refine_combinedPipeline_andDegradeNeverBlank() {
+        SubtitleRefiner refiner = new SubtitleRefiner();
+        refiner.beginSession("Kubernetes 教程");
+        assertEquals("Python\nKubernetes！", refiner.refine("[Music]\npython\nkubernetes！！！", true));
+        // Noise-only still degrades to raw, never blank.
+        assertEquals("[背景音乐]", refiner.refine("[背景音乐]", true));
+    }
 }

@@ -1,0 +1,184 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt
+index 7692924..93b66ee 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt
+@@ -19,6 +19,7 @@ internal fun VideoOwnerItem.getParams() =
+ internal fun VideoOwnerItem.getNotificationPreference() = subscribeButton?.subscribeButtonRenderer?.notificationPreferenceButton
+ internal fun VideoOwnerItem.getSubscriberCount() = subscriberCountText?.getText()
+     ?: subscribeButton?.subscribeButtonRenderer?.longSubscriberCountText?.getText()
++    ?: getShortSubscriberCount()
+ internal fun VideoOwnerItem.getShortSubscriberCount() = subscribeButton?.subscribeButtonRenderer?.shortSubscriberCountText?.getText()
+ 
+ /////
+@@ -54,7 +55,30 @@ internal fun WatchNextResult.getChapters() = getPlayerOverlays()?.decoratedPlaye
+         ?.firstNotNullOfOrNull { it?.payload?.macroMarkersListEntity?.markersList?.takeIf { it.markerType == MARKER_TYPE_CHAPTERS }?.markers }
+ internal fun WatchNextResult.getCommentPanel() = engagementPanels?.firstOrNull { it?.isCommentsSection() == true }
+ internal fun WatchNextResult.getDescriptionPanel() = engagementPanels?.firstOrNull { it?.isDescriptionSection() == true }
+-internal fun WatchNextResult.getCollaboratorPanel() = engagementPanels?.firstOrNull { it?.isCollaboratorSection() == true }
++internal fun WatchNextResult.getCollaboratorPanel() =
++    engagementPanels?.firstOrNull { it?.isCollaboratorSection() == true }
++        ?: engagementPanels?.firstOrNull { it?.hasChannelHeader() == true }
++
++/**
++ * Resolve the channel avatar URL with multiple fallbacks.
++ * YouTube sometimes omits videoOwnerRenderer from videoMetadataRenderer, leaving
++ * videoOwner / channelOwner / collaboratorPanel all null (channel avatar disappears).
++ * Last resort: any engagement panel whose overlay header carries a channel image.
++ */
++internal fun WatchNextResult.resolveChannelAvatarUrl(
++    videoOwner: VideoOwnerItem?, channelOwner: VideoOwnerItem?
++): String? =
++    (videoOwner?.getThumbnails()
++        ?: channelOwner?.getThumbnails()
++        ?: getCollaboratorPanel()?.getThumbnails()
++        ?: engagementPanels?.firstNotNullOfOrNull { it?.getHeader()?.image })
++        ?.getOptimalResThumbnailUrl()
++
++/** Resolve the channel subscriber count with the same fallback chain. */
++internal fun WatchNextResult.resolveChannelSubscriberCount(videoOwner: VideoOwnerItem?): String? =
++    videoOwner?.getSubscriberCount()
++        ?: getCollaboratorPanel()?.getSubscribersCount()
++        ?: engagementPanels?.firstNotNullOfOrNull { it?.getSubscribersCount() }
+ internal fun WatchNextResult.isEmpty(): Boolean = getSuggestedSections()?.isEmpty() ?: true
+ private fun WatchNextResult.getAutoplaySet() = getWatchNextResults()?.autoplay?.autoplay?.sets?.getOrNull(0)
+ 
+@@ -191,6 +215,8 @@ internal fun EngagementPanel.getNewCommentsToken(): String? = getSubMenuItems()?
+ internal fun EngagementPanel.isCommentsSection(): Boolean = engagementPanelSectionListRenderer?.panelIdentifier == "comment-item-section"
+ internal fun EngagementPanel.isDescriptionSection(): Boolean = engagementPanelSectionListRenderer?.panelIdentifier == "video-description-ep-identifier"
+ internal fun EngagementPanel.isCollaboratorSection(): Boolean = engagementPanelSectionListRenderer?.identifier?.tag?.startsWith("channel-actions-panel-") ?: false
++/** Fallback: a panel with an overlay header carrying a channel avatar (image) + subscriber subtitle. */
++internal fun EngagementPanel.hasChannelHeader(): Boolean = getHeader()?.image != null && getHeader()?.subtitle != null
+ internal fun EngagementPanel.getTitle(): String? = getDescriptionHeader()?.title?.getText()
+ internal fun EngagementPanel.getChannelName(): String? = getDescriptionHeader()?.channel?.getText()
+ internal fun EngagementPanel.getViews(): String? = getDescriptionHeader()?.views?.getText()
+@@ -199,7 +225,7 @@ internal fun EngagementPanel.getBrowseId(): String? = getDescriptionHeader()?.ch
+ internal fun EngagementPanel.getLikeCount(): String? = getDescriptionHeader()?.factoid?.firstOrNull()?.getValue()
+ internal fun EngagementPanel.getDescriptionText(): String? = getDescriptionBody()?.descriptionBodyText?.getText()
+ internal fun EngagementPanel.getThumbnails(): ThumbnailItem? = getHeader()?.image
+-internal fun EngagementPanel.getSubscribersCount(): String? = getHeader()?.subtitle?.getText()?.split(YouTubeHelper.TEXT_DELIM_ALT)?.last()
++internal fun EngagementPanel.getSubscribersCount(): String? = getHeader()?.subtitle?.getText()?.split(YouTubeHelper.TEXT_DELIM_ALT)?.last()?.trim()
+ internal fun EngagementPanel.getMenuItems() = engagementPanelSectionListRenderer?.content?.listViewModel?.listItems
+ private fun EngagementPanel.getDescriptionHeader(): VideoDescriptionHeaderRenderer? =
+     getDescriptionItems()?.firstNotNullOfOrNull { it?.videoDescriptionHeaderRenderer }
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
+index 2cad49f..ba55ce6 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
+@@ -107,10 +107,8 @@ internal data class MediaItemMetadataImpl(private val watchNextResult: WatchNext
+         )
+     }
+     private val videoAuthor by lazy { videoDetails?.getUserName() }
+-    private val subscriberCountItem by lazy { videoOwner?.getSubscriberCount() ?: collaboratorPanel?.getSubscribersCount() }
+-    private val videoAuthorImageUrl by lazy {
+-        (videoOwner?.getThumbnails() ?: channelOwner?.getThumbnails() ?: collaboratorPanel?.getThumbnails())?.getOptimalResThumbnailUrl()
+-    }
++    private val subscriberCountItem by lazy { watchNextResult.resolveChannelSubscriberCount(videoOwner) }
++    private val videoAuthorImageUrl by lazy { watchNextResult.resolveChannelAvatarUrl(videoOwner, channelOwner) }
+     private val suggestionList by lazy {
+         // NOTE: the result also contains unnamed sections (new suggestions type)
+         val list = suggestedSections
+diff --git a/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/next/v2/gen/ChannelMetadataFallbackTest.kt b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/next/v2/gen/ChannelMetadataFallbackTest.kt
+new file mode 100644
+index 0000000..4190f75
+--- /dev/null
++++ b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/next/v2/gen/ChannelMetadataFallbackTest.kt
+@@ -0,0 +1,99 @@
++package com.liskovsoft.youtubeapi.next.v2.gen
++
++import com.liskovsoft.youtubeapi.common.models.gen.OverlayPanelHeaderRenderer
++import com.liskovsoft.youtubeapi.common.models.gen.SubscribeButtonRenderer
++import com.liskovsoft.youtubeapi.common.models.gen.TextItem
++import com.liskovsoft.youtubeapi.common.models.gen.ThumbnailItem
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * Pure-JVM tests for Freshtube channel metadata fallback (avatar + subscriber count).
++ * Covers the case where YouTube omits videoOwnerRenderer and both owner blocks are null,
++ * so channel avatar and subscriber count disappear across all videos.
++ */
++class ChannelMetadataFallbackTest {
++    private companion object {
++        const val AVATAR_URL = "https://yt4.ggpht.com/avatar"
++        const val SUBSCRIBERS = "1.2万位订阅者"
++        const val SHORT_SUBSCRIBERS = "1.2万"
++
++        fun text(s: String) = TextItem(null, s, null, null)
++        fun avatar(url: String) = ThumbnailItem(listOf(ThumbnailItem.Thumbnail(url, "88", "88")), null)
++        fun owner(thumb: ThumbnailItem? = null,
++                  subscriberText: TextItem? = null,
++                  shortText: TextItem? = null,
++                  longText: TextItem? = null): VideoOwnerItem {
++            val sub = if (shortText != null || longText != null) {
++                VideoOwnerItem.SubscribeButton(
++                    SubscribeButtonRenderer(null, null, null, shortText, longText, null, null, null)
++                )
++            } else null
++            return VideoOwnerItem(thumb, null, null, subscriberText, null, sub, null)
++        }
++        fun channelPanel(hasTag: Boolean, thumb: ThumbnailItem?, subtitle: String?): EngagementPanel {
++            val header = EngagementPanel.EngagementPanelSectionListRenderer.Header(
++                null,
++                OverlayPanelHeaderRenderer(null, subtitle?.let { text(it) }, thumb)
++            )
++            val identifier = if (hasTag) {
++                EngagementPanel.EngagementPanelSectionListRenderer.Identifier("channel-actions-panel-1")
++            } else null
++            return EngagementPanel(
++                EngagementPanel.EngagementPanelSectionListRenderer(null, header, null, identifier)
++            )
++        }
++        fun result(panels: List<EngagementPanel?>?): WatchNextResult =
++            WatchNextResult(null, null, null, panels, null)
++    }
++
++    @Test
++    fun ownerSubscribersPreferred() {
++        val r = result(null)
++        val subs = r.resolveChannelSubscriberCount(owner(subscriberText = text(SUBSCRIBERS)))
++        assertEquals(SUBSCRIBERS, subs)
++    }
++
++    @Test
++    fun shortSubscriberCountUsedWhenLongMissing() {
++        val r = result(null)
++        val subs = r.resolveChannelSubscriberCount(owner(shortText = text(SHORT_SUBSCRIBERS)))
++        assertEquals(SHORT_SUBSCRIBERS, subs)
++    }
++
++    @Test
++    fun collaboratorPanelTagFallback() {
++        val panel = channelPanel(true, avatar(AVATAR_URL), "某频道 · $SUBSCRIBERS")
++        val r = result(listOf(panel))
++        assertTrue(r.getCollaboratorPanel()?.isCollaboratorSection() == true)
++        assertEquals(AVATAR_URL, r.resolveChannelAvatarUrl(null, null))
++        assertEquals(SUBSCRIBERS, r.resolveChannelSubscriberCount(null))
++    }
++
++    @Test
++    fun channelHeaderFallbackWhenTagMissing() {
++        // Identifier tag no longer starts with "channel-actions-panel-"
++        val panel = channelPanel(false, avatar(AVATAR_URL), "某频道 · $SUBSCRIBERS")
++        val r = result(listOf(panel))
++        assertTrue(r.getCollaboratorPanel()?.hasChannelHeader() == true)
++        assertEquals(AVATAR_URL, r.resolveChannelAvatarUrl(null, null))
++        assertEquals(SUBSCRIBERS, r.resolveChannelSubscriberCount(null))
++    }
++
++    @Test
++    fun ownerAvatarPreferredOverPanel() {
++        val ownerAvatar = "https://yt4.ggpht.com/owner"
++        val panel = channelPanel(false, avatar(AVATAR_URL), "某频道 · $SUBSCRIBERS")
++        val r = result(listOf(panel))
++        assertEquals(ownerAvatar, r.resolveChannelAvatarUrl(owner(thumb = avatar(ownerAvatar)), null))
++    }
++
++    @Test
++    fun emptyResultReturnsNull() {
++        val r = result(null)
++        assertNull(r.resolveChannelAvatarUrl(null, null))
++        assertNull(r.resolveChannelSubscriberCount(null))
++    }
++}

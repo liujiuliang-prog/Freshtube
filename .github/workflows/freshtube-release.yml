@@ -33,6 +33,13 @@ jobs:
             git -C MediaServiceCore apply ../patches/mediaservicecore-account-identity-fix.patch || \
             echo "补丁已应用或不适用，跳过"
 
+      - name: Apply MediaServiceCore channel metadata fallback patch
+        # 频道头像/订阅数多源兜底（上游取不到本地提交；用仓库内补丁兜底）
+        run: |
+          git -C MediaServiceCore apply --check ../patches/mediaservicecore-channel-metadata-fallback.patch 2>/dev/null && \
+            git -C MediaServiceCore apply ../patches/mediaservicecore-channel-metadata-fallback.patch || \
+            echo "补丁已应用或不适用，跳过"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

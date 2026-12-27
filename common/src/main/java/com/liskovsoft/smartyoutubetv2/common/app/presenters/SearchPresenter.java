@@ -79,7 +79,8 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
             return;
         }
 
-        getView().setTagsProvider(new MediaServiceSearchTagProvider(getSearchData().isSearchHistoryDisabled()));
+        getView().setTagsProvider(new MediaServiceSearchTagProvider(
+                getSearchData().isSearchHistoryDisabled(), getSearchData()));
 
         startSearchInt();
     }
@@ -171,6 +172,7 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                     getContext().getString(R.string.clear_search_history),
                     () -> {
                         MediaServiceManager.instance().clearSearchHistory();
+                        getSearchData().clearLocalSearchHistory();
                         getView().clearSearchTags();
                         settingsPresenter.closeDialog();
                     });
@@ -185,6 +187,11 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     public void onSearch(String searchText) {
         // Restore the search in case the view unloaded from the memory
         mSearchText = searchText;
+
+        // Freshtube v34.25: remember recent queries for the local history fallback.
+        if (searchText != null && !searchText.trim().isEmpty()) {
+            getSearchData().addLocalSearchQuery(searchText);
+        }
 
         // FreshQueue: a search expresses a one-shot intent. Tag it as temp so the
         // ranking engine can give matching home items a 48h boost (auto-cleared later).

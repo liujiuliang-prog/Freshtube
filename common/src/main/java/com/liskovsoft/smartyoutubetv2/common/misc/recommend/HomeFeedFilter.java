@@ -86,6 +86,54 @@ public class HomeFeedFilter {
     private static final int MAX_CHANNEL_PER_HOME = 2;
     private static final int MAX_TOPIC_PER_HOME = 3;
 
+    /** Freshtube v34.25: session-wide video-id dedupe shared by initial load and continuations. */
+    private static final HomeFeedDedupeSession sDedupeSession = new HomeFeedDedupeSession();
+
+    /** Reset the session-wide de-dup set (account switch / pull-to-refresh / Home re-entry). */
+    public static void resetHomeSession() {
+        sDedupeSession.reset(System.currentTimeMillis());
+    }
+
+    /**
+     * Freshtube v34.25: apply session-wide video-id de-duplication to a single
+     * continuation row loaded by {@code BrowsePresenter.continueGroup()} (which
+     * otherwise bypasses {@link #filter()} entirely). Also drops watched / blocked
+     * videos so continuations stay consistent with the first page.
+     */
+    public static void filterContinuation(Context context, MediaGroup mediaGroup) {
+        if (context == null || mediaGroup == null) {
+            return;
+        }
+        List<MediaItem> items = mediaGroup.getMediaItems();
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        final Set<String> watchedIds = collectWatchedIds(context);
+        final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
+        final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
+        final BlockedVideoData blockedVideos = BlockedVideoData.instance(context);
+        final long now = System.currentTimeMillis();
+        Helpers.removeIf(items, item -> {
+            if (item == null) {
+                return true;
+            }
+            String videoId = item.getVideoId();
+            if (!Helpers.allNulls(videoId) && watchedIds.contains(videoId)) {
+                return true;
+            }
+            if (blockedVideos != null && blockedVideos.contains(videoId)) {
+                return true;
+            }
+            if (blockedChannels.containsChannel(item.getChannelId(), item.getAuthor())) {
+                return true;
+            }
+            if (blockedTopics.contains(item.getTitle()) || blockedTopics.contains(item.getAuthor())) {
+                return true;
+            }
+            return sDedupeSession.claim(videoId, now);
+        });
+    }
+
     /**
      * Apply all P0 rules to the home feed in place.
      */
@@ -94,6 +142,7 @@ public class HomeFeedFilter {
             return;
         }
 
+        final long now = System.currentTimeMillis();
         final Set<String> watchedIds = collectWatchedIds(context);
         final BlockedChannelData blockedChannels = BlockedChannelData.instance(context);
         final BlockedTopicData blockedTopics = BlockedTopicData.instance(context);
@@ -109,7 +158,6 @@ public class HomeFeedFilter {
         // Fine-grained "big category × sub-type" preferences (BLOCK hides, BOOST soft-promotes).
         final SubtypePreferenceData subtypePrefs = SubtypePreferenceData.instance(context);
 
-        final Set<String> seenVideoIds = new HashSet<>();
         final Map<String, Integer> channelCounts = new HashMap<>();
         final Map<String, Integer> topicCounts = new HashMap<>();
 
@@ -126,8 +174,8 @@ public class HomeFeedFilter {
             }
 
             Helpers.removeIf(items, item -> shouldDrop(item, watchedIds, blockedChannels,
-                    blockedTopics, blockedVideos, subscribedIds, seenVideoIds, channelCounts,
-                    topicTable, topicCounts, timingData, videoLangs, subtitleLangs, subtypePrefs));
+                    blockedTopics, blockedVideos, subscribedIds, channelCounts,
+                    topicTable, topicCounts, timingData, videoLangs, subtitleLangs, subtypePrefs, now));
 
             return items.isEmpty(); // remove the row if nothing survived
         });
@@ -228,14 +276,14 @@ public class HomeFeedFilter {
                                       BlockedTopicData blockedTopics,
                                       BlockedVideoData blockedVideos,
                                       Set<String> subscribedIds,
-                                      Set<String> seenVideoIds,
                                       Map<String, Integer> channelCounts,
                                       ChannelTopicTable topicTable,
                                       Map<String, Integer> topicCounts,
                                       RecommendTimingData timingData,
                                       List<String> videoLangs,
                                       List<String> subtitleLangs,
-                                      SubtypePreferenceData subtypePrefs) {
+                                      SubtypePreferenceData subtypePrefs,
+                                      long nowMs) {
         if (item == null) {
             return true;
         }
@@ -296,12 +344,9 @@ public class HomeFeedFilter {
             return true;
         }
 
-        // Rule 5: global video-id de-duplication
-        if (!Helpers.allNulls(videoId)) {
-            if (seenVideoIds.contains(videoId)) {
-                return true;
-            }
-            seenVideoIds.add(videoId);
+        // Rule 5: session-wide global video-id de-duplication (across batches, rows and continuations)
+        if (sDedupeSession.claim(videoId, nowMs)) {
+            return true;
         }
 
         // Rule 6: channel frequency cap.

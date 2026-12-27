@@ -3,12 +3,16 @@ package com.liskovsoft.smartyoutubetv2.common.prefs;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.smartyoutubetv2.common.misc.recommend.LocalSearchHistory;
+
+import java.util.List;
 
 public class SearchData {
     public static final int SPEECH_RECOGNIZER_SYSTEM = 0;
     public static final int SPEECH_RECOGNIZER_INTENT = 1;
     public static final int SPEECH_RECOGNIZER_GOTEV = 2;
     private static final String SEARCH_DATA = "search_data";
+    private static final String LOCAL_SEARCH_HISTORY_KEY = "local_search_history";
     @SuppressLint("StaticFieldLeak")
     private static SearchData sInstance;
     private final AppPrefs mAppPrefs;
@@ -301,6 +305,23 @@ public class SearchData {
         mFilterFeature = Helpers.parseInt(split, 21, 0);
         mFilterSort = Helpers.parseInt(split, 22, 0);
         mFilterRelevance = Helpers.parseInt(split, 23, 1);
+    }
+
+    /** Freshtube v34.25: device-local recent search queries for history fallback. */
+    public List<String> getLocalSearchHistory() {
+        return LocalSearchHistory.decode(mAppPrefs.getData(LOCAL_SEARCH_HISTORY_KEY));
+    }
+
+    public void addLocalSearchQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return;
+        }
+        mAppPrefs.setData(LOCAL_SEARCH_HISTORY_KEY,
+                LocalSearchHistory.encode(LocalSearchHistory.add(getLocalSearchHistory(), query)));
+    }
+
+    public void clearLocalSearchHistory() {
+        mAppPrefs.setData(LOCAL_SEARCH_HISTORY_KEY, "");
     }
 
     private void persistData() {

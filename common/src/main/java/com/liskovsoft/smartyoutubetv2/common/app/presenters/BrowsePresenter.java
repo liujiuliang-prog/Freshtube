@@ -643,6 +643,12 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             return;
         }
 
+        // Freshtube v34.25: a fresh Home load (refresh / section re-entry) starts a new
+        // de-dup session. Subsequent async batches of this load share the same session.
+        if (isHomeSection()) {
+            HomeFeedFilter.resetHomeSession();
+        }
+
         Log.d(TAG, "Update section %s", mCurrentSection.getTitle());
         updateSection(mCurrentSection);
     }
@@ -860,6 +866,13 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 .subscribe(
                         continueGroup -> {
                             getView().showProgressBar(false);
+
+                            // Freshtube v34.25: horizontal continuation on Home must share the
+                            // same session-wide de-dup set as the initial feed, otherwise rows
+                            // loaded via "more" re-show videos already visible above.
+                            if (isHomeSection()) {
+                                HomeFeedFilter.filterContinuation(getContext(), continueGroup);
+                            }
 
                             VideoGroup videoGroup = VideoGroup.from(group, continueGroup);
                             getView().updateSection(videoGroup);
@@ -1154,6 +1167,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         initSectionMappings();
         updateChannelSorting();
         updatePlaylistsStyle();
+        HomeFeedFilter.resetHomeSession();
         updateSections();
     }
 

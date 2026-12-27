@@ -331,8 +331,10 @@ public class SearchSupportFragment extends Fragment {
                 mFilterFrame.setBackgroundResource(tv.resourceId);
             }
         }
+        int filterBarHeight = getFilterBarHeight();
         FrameLayout.LayoutParams filterLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                filterBarHeight > 0 ? filterBarHeight : FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
         int searchBarBottom = getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top)
                 + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height);
@@ -505,12 +507,22 @@ public class SearchSupportFragment extends Fragment {
         // with padding + clipToPadding so no row can scroll into the search bar
         // band (27dp margin + 60dp bar ≈ 87dp), while the preferred alignment of
         // the first row stays at mContainerListAlignTop (147dp) below it.
-        int searchBarFrameHeight = getSearchBarFrameHeight();
-        list.setPadding(0, searchBarFrameHeight + getExtraResultsTopPadding(), 0, list.getPaddingBottom());
+        int searchBarBottom = getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top)
+                + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height);
+        // Freshtube v34.25: when a fixed filter bar is present, reserve exactly
+        // searchBarBottom + filterBarHeight so results start right below it and the
+        // filter bar never overlaps or gets pushed around by the dropdown.
+        int topBand = getFilterBarHeight() > 0
+                ? (searchBarBottom + getFilterBarHeight())
+                : getSearchBarFrameHeight();
+        int resultsTop = topBand + getExtraResultsTopPadding();
+        list.setPadding(0, resultsTop, 0, list.getPaddingBottom());
         list.setClipToPadding(true);
         list.setItemAlignmentOffset(0);
         list.setItemAlignmentOffsetPercent(VerticalGridView.ITEM_ALIGN_OFFSET_PERCENT_DISABLED);
-        list.setWindowAlignmentOffset(mContainerListAlignTop);
+        // Align the first results row (and history row at index 0) right below the fixed
+        // filter top frame, never behind it.
+        list.setWindowAlignmentOffset(getFilterBarHeight() > 0 ? resultsTop : mContainerListAlignTop);
         list.setWindowAlignmentOffsetPercent(VerticalGridView.WINDOW_ALIGN_OFFSET_PERCENT_DISABLED);
         list.setWindowAlignment(VerticalGridView.WINDOW_ALIGN_NO_EDGE);
         // VerticalGridView should not be focusable (see b/26894680 for details).
@@ -915,6 +927,11 @@ public class SearchSupportFragment extends Fragment {
         return getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top)
                 + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_height)
                 + getResources().getDimensionPixelSize(R.dimen.lb_search_bar_padding_top) / 2;
+    }
+
+    /** Freshtube v34.25: fixed height of the filter bar's top frame (0 = wrap content). */
+    protected int getFilterBarHeight() {
+        return 0;
     }
 
     /** Freshtube v34.21: extra top padding for the fixed filter bar (0 in plain search pages). */

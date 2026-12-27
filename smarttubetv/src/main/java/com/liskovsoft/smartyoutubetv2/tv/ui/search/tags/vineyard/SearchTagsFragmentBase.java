@@ -147,6 +147,10 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
             filterGrid.setWindowAlignmentOffset(0);
             filterGrid.setWindowAlignmentOffsetPercent(
                     androidx.leanback.widget.VerticalGridView.WINDOW_ALIGN_OFFSET_PERCENT_DISABLED);
+            // v34.25: the two rows (dimension + dropdown) fit exactly inside the fixed
+            // 96dp frame. Disabling scroll guarantees that moving focus to the dropdown
+            // row can never scroll the dimension capsules out of view.
+            filterGrid.setScrollEnabled(false);
             int resultsGridId = getResultsGridViewId();
             mFilterPanel.getChipPresenter().setDimensionNextFocusDownId(resultsGridId);
             mFilterPanel.getChipPresenter().setOptionNextFocusDownId(resultsGridId);
@@ -217,11 +221,23 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         return 0;
     }
 
-    /** v34.21: reserve search bar + dimension row height at the top of the results grid. */
+    /**
+     * Freshtube v34.25: fixed height of the filter top frame = dimension row (48dp)
+     * + dropdown option row (48dp). Keeping the frame at a constant two-row height
+     * means opening/closing the dropdown never resizes the frame or scrolls the
+     * VerticalGridView, so the search bar and the dimension capsules stay put.
+     */
+    @Override
+    protected int getFilterBarHeight() {
+        float density = getResources().getDisplayMetrics().density;
+        return (int) (96 * density); // two 48dp rows
+    }
+
+    /** v34.25: breathing room below the fixed filter top frame. */
     @Override
     protected int getExtraResultsTopPadding() {
         float density = getResources().getDisplayMetrics().density;
-        return (int) (56 * density); // 48dp dimension row + 8dp breathing room
+        return (int) (8 * density);
     }
 
     /**

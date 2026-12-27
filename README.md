@@ -5,7 +5,7 @@
 
 ## 下载 Freshtube
 
-- **最新版本（v34.26）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/Freshtube/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/Freshtube/releases/download/v34.26/Freshtube_34.26_ChannelMetadataFallback.apk)（频道头像与订阅数多源兜底；含首页去重、搜索固定顶栏与下拉、本地搜索历史、字幕精校、BYOK 翻译、连续播放）
+- **最新版本（v34.27）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/Freshtube/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/Freshtube/releases/download/v34.27/Freshtube_34.27_SubtitleAppearance.apk)（播放器字幕调整：位置、字号、黑/白/黄字色配对比底色与轮廓、背景浓度 0/25/50/75/90%；含频道信息兜底、首页去重、搜索固定顶栏与下拉、本地搜索历史、字幕精校、BYOK 翻译、连续播放）
 - Freshtube 的改动清单见仓库根目录 `Freshtube_修改清单.md`，应用内也可在 **设置 → 关于 → Freshtube 修改清单** 查看。
 - 自动发布：打 `v*-fq` tag 推送后由 GitHub Actions 自动构建上传（详见 `.github/workflows/freshtube-release.yml`），或本地运行 `tools/freshtube-release.sh`。
 

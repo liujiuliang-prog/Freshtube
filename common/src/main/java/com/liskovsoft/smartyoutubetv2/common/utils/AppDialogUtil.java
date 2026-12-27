@@ -38,6 +38,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SubtitleManager.Sub
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.VideoPreset;
 import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTuneSpec;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
@@ -83,6 +84,8 @@ public class AppDialogUtil {
     private static final int SUBTITLE_STYLES_ID = 45;
     private static final int SUBTITLE_SIZE_ID = 46;
     private static final int SUBTITLE_POSITION_ID = 47;
+    private static final int SUBTITLE_TUNE_COLOR_ID = 150;
+    private static final int SUBTITLE_TUNE_BG_OPACITY_ID = 151;
     private static final int FILE_PICKER_REQUEST_CODE = 205;
 
     /**
@@ -579,6 +582,76 @@ public class AppDialogUtil {
         }
 
         return OptionCategory.from(SUBTITLE_POSITION_ID, OptionCategory.TYPE_RADIO_LIST, context.getString(R.string.subtitle_position), options);
+    }
+
+    /**
+     * Freshtube v34.27: a single "Subtitle appearance" entry that opens a compact
+     * 4-option dialog (position / text size / text+background color / background
+     * opacity) plus a reset button. Back returns to the caller's menu.
+     */
+    public static void appendSubtitleTuneButton(Context context, AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                context.getString(R.string.subtitle_tune_title),
+                option -> {
+                    settingsPresenter.appendCategory(createSubtitlePositionCategory(context));
+                    settingsPresenter.appendRadioCategory(
+                            context.getString(R.string.subtitle_tune_size),
+                            createSubtitleSizeCategory(context).options);
+                    settingsPresenter.appendCategory(OptionCategory.from(
+                            SUBTITLE_TUNE_COLOR_ID, OptionCategory.TYPE_RADIO_LIST,
+                            context.getString(R.string.subtitle_tune_color),
+                            createSubtitleTuneColorOptions(context)));
+                    settingsPresenter.appendCategory(OptionCategory.from(
+                            SUBTITLE_TUNE_BG_OPACITY_ID, OptionCategory.TYPE_RADIO_LIST,
+                            context.getString(R.string.subtitle_tune_bg_opacity),
+                            createSubtitleTuneBgOpacityOptions(context)));
+                    settingsPresenter.appendSingleButton(UiOptionItem.from(
+                            context.getString(R.string.subtitle_tune_reset),
+                            optionItem -> {
+                                PlayerData.instance(context).setSubtitleTuneColor(SubtitleTuneSpec.COLOR_DEFAULT);
+                                Utils.showPlayerControls(context, false);
+                            }));
+                    settingsPresenter.showDialog(context.getString(R.string.subtitle_tune_title));
+                }));
+    }
+
+    private static List<OptionItem> createSubtitleTuneColorOptions(Context context) {
+        PlayerData playerData = PlayerData.instance(context);
+        int current = playerData.getSubtitleTuneColor();
+        List<OptionItem> options = new ArrayList<>();
+        int[][] modes = {
+                {SubtitleTuneSpec.COLOR_BLACK_ON_WHITE, R.string.subtitle_tune_color_black},
+                {SubtitleTuneSpec.COLOR_WHITE_ON_BLACK, R.string.subtitle_tune_color_white},
+                {SubtitleTuneSpec.COLOR_YELLOW_ON_BLACK, R.string.subtitle_tune_color_yellow}
+        };
+        for (int[] pair : modes) {
+            options.add(UiOptionItem.from(context.getString(pair[1]),
+                    option -> {
+                        playerData.setSubtitleTuneColor(pair[0]);
+                        Utils.showPlayerControls(context, false);
+                    },
+                    current == pair[0]));
+        }
+        return options;
+    }
+
+    private static List<OptionItem> createSubtitleTuneBgOpacityOptions(Context context) {
+        PlayerData playerData = PlayerData.instance(context);
+        int current = playerData.getSubtitleTuneBgOpacity();
+        List<OptionItem> options = new ArrayList<>();
+        for (int percent : SubtitleTuneSpec.BG_OPACITY_PERCENTS) {
+            options.add(UiOptionItem.from(percent + "%",
+                    option -> {
+                        // Selecting opacity implies custom styling if not picked yet.
+                        if (!SubtitleTuneSpec.isCustom(playerData.getSubtitleTuneColor())) {
+                            playerData.setSubtitleTuneColor(SubtitleTuneSpec.COLOR_WHITE_ON_BLACK);
+                        }
+                        playerData.setSubtitleTuneBgOpacity(percent);
+                        Utils.showPlayerControls(context, false);
+                    },
+                    current == percent));
+        }
+        return options;
     }
 
     public static OptionCategory createVideoZoomCategory(Context context) {

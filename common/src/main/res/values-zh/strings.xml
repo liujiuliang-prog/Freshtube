@@ -942,4 +942,13 @@
     <string name="subtitle_byok_lang_desc">如 简体中文 / English</string>
     <string name="subtitle_byok_configure">配置接口与密钥</string>
     <string name="subtitle_byok_configure_desc">地址、密钥、模型、目标语言</string>
+    <!-- Freshtube v34.27 字幕外观调整 -->
+    <string name="subtitle_tune_title">字幕调整</string>
+    <string name="subtitle_tune_size">字体大小</string>
+    <string name="subtitle_tune_color">字色与底色</string>
+    <string name="subtitle_tune_color_black">黑字白底</string>
+    <string name="subtitle_tune_color_white">白字黑底</string>
+    <string name="subtitle_tune_color_yellow">黄字黑底</string>
+    <string name="subtitle_tune_bg_opacity">背景浓度</string>
+    <string name="subtitle_tune_reset">恢复默认样式</string>
 </resources>

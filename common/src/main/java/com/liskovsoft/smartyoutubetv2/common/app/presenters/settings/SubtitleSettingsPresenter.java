@@ -2,7 +2,6 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.content.Context;
 import com.liskovsoft.smartyoutubetv2.common.R;
-import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
@@ -36,9 +35,8 @@ public class SubtitleSettingsPresenter extends BasePresenter<Void> {
         // Can't work properly. There is no robust language detection.
         //appendSubtitleLanguageCategory(settingsPresenter);
         //appendMoreSubtitlesSwitch(settingsPresenter);
-        appendSubtitleStyleCategory(settingsPresenter);
-        appendSubtitleSizeCategory(settingsPresenter);
-        appendSubtitlePositionCategory(settingsPresenter);
+        // Freshtube v34.27: single "Subtitle appearance" entry -> compact 4-option dialog
+        AppDialogUtil.appendSubtitleTuneButton(getContext(), settingsPresenter);
         appendSubtitleRefineCategory(settingsPresenter);
         appendSubtitleByokCategory(settingsPresenter);
 
@@ -72,21 +70,6 @@ public class SubtitleSettingsPresenter extends BasePresenter<Void> {
     //
     //    settingsPresenter.appendRadioCategory(subtitleLanguageTitle, options);
     //}
-
-    private void appendSubtitleStyleCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createSubtitleStylesCategory(getContext());
-        settingsPresenter.appendRadioCategory(category.title, category.options);
-    }
-
-    private void appendSubtitleSizeCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createSubtitleSizeCategory(getContext());
-        settingsPresenter.appendRadioCategory(category.title, category.options);
-    }
-
-    private void appendSubtitlePositionCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createSubtitlePositionCategory(getContext());
-        settingsPresenter.appendRadioCategory(category.title, category.options);
-    }
 
     /** Freshtube v34.20: local subtitle refinement strength (off / standard / strict). */
     private void appendSubtitleRefineCategory(AppDialogPresenter settingsPresenter) {

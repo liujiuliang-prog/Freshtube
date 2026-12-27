@@ -20,6 +20,7 @@ import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleRefiner;
 import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslationClient;
 import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslator;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTuneSpec;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -316,18 +317,37 @@ public class SubtitleManager implements TextOutput, OnDataChange {
             // disable default style
             mSubtitleView.setApplyEmbeddedStyles(false);
 
-            SubtitleStyle subtitleStyle = getSubtitleStyle();
-
-            if (subtitleStyle.isSystem()) {
-                if (VERSION.SDK_INT >= 19) {
-                    applySystemStyle();
-                }
+            int tuneColor = mPlayerData.getSubtitleTuneColor();
+            if (SubtitleTuneSpec.isCustom(tuneColor)) {
+                applyTuneStyle(tuneColor);
             } else {
-                applyStyle(subtitleStyle);
+                SubtitleStyle subtitleStyle = getSubtitleStyle();
+                if (subtitleStyle.isSystem()) {
+                    if (VERSION.SDK_INT >= 19) {
+                        applySystemStyle();
+                    }
+                } else {
+                    applyStyle(subtitleStyle);
+                }
             }
 
             mSubtitleView.setBottomPaddingFraction(mPlayerData.getSubtitlePosition());
         }
+    }
+
+    /** Freshtube v34.27: paired text/background/outline with adjustable background opacity. */
+    private void applyTuneStyle(int colorMode) {
+        int textColor = SubtitleTuneSpec.textColor(colorMode);
+        int outlineColor = SubtitleTuneSpec.edgeColor(colorMode);
+        int backgroundColor = SubtitleTuneSpec.backgroundColor(colorMode, mPlayerData.getSubtitleTuneBgOpacity());
+
+        CaptionStyleCompat style = new CaptionStyleCompat(textColor,
+                backgroundColor, Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                outlineColor, Typeface.DEFAULT_BOLD);
+        mSubtitleView.setStyle(style);
+
+        mSubtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSizePx());
     }
 
     private void applyStyle(SubtitleStyle subtitleStyle) {

@@ -946,4 +946,13 @@
     <string name="subtitle_byok_lang_desc">e.g. 简体中文 / English</string>
     <string name="subtitle_byok_configure">Configure API</string>
     <string name="subtitle_byok_configure_desc">Endpoint, key, model, language</string>
+    <!-- Freshtube v34.27 subtitle visual tuning -->
+    <string name="subtitle_tune_title">Subtitle appearance</string>
+    <string name="subtitle_tune_size">Text size</string>
+    <string name="subtitle_tune_color">Text &amp; background color</string>
+    <string name="subtitle_tune_color_black">Black text on white</string>
+    <string name="subtitle_tune_color_white">White text on black</string>
+    <string name="subtitle_tune_color_yellow">Yellow text on black</string>
+    <string name="subtitle_tune_bg_opacity">Background opacity</string>
+    <string name="subtitle_tune_reset">Use default style</string>
 </resources>

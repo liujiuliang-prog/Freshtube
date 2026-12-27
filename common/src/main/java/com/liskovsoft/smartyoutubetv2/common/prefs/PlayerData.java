@@ -20,6 +20,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.ExoFormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.MediaTrack;
 import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTranslator;
+import com.liskovsoft.smartyoutubetv2.common.misc.subtitle.SubtitleTuneSpec;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -115,6 +116,9 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
     private String mSubtitleTranslationModel = SubtitleTranslator.DEFAULT_MODEL;
     private String mSubtitleTranslationTargetLang = SubtitleTranslator.DEFAULT_TARGET_LANG;
     private static final String BYOK_SEP = "\u0001";
+    /** Freshtube v34.27: subtitle appearance tuning (index 65 color mode, index 66 bg opacity). */
+    private int mSubtitleTuneColor = SubtitleTuneSpec.COLOR_DEFAULT;
+    private int mSubtitleTuneBgOpacity = SubtitleTuneSpec.BG_OPACITY_DEFAULT;
 
     private static class SpeedItem {
         public String channelId;
@@ -486,6 +490,8 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
 
     public void setSubtitleStyle(SubtitleStyle subtitleStyle) {
         mSubtitleStyleIndex = mSubtitleStyles.indexOf(subtitleStyle);
+        // Picking a legacy preset exits custom v34.27 tuning so the choice takes effect.
+        mSubtitleTuneColor = SubtitleTuneSpec.COLOR_DEFAULT;
         persistState();
     }
 
@@ -504,6 +510,25 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
 
     public void setSubtitlePosition(float position) {
         mSubtitlePosition = position;
+        persistState();
+    }
+
+    /** Freshtube v34.27: subtitle appearance tuning. */
+    public int getSubtitleTuneColor() {
+        return mSubtitleTuneColor;
+    }
+
+    public void setSubtitleTuneColor(int colorMode) {
+        mSubtitleTuneColor = colorMode;
+        persistState();
+    }
+
+    public int getSubtitleTuneBgOpacity() {
+        return mSubtitleTuneBgOpacity;
+    }
+
+    public void setSubtitleTuneBgOpacity(int opacityPercent) {
+        mSubtitleTuneBgOpacity = SubtitleTuneSpec.clampOpacity(opacityPercent);
         persistState();
     }
 
@@ -958,6 +983,9 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mIsAudioDelayEnabled = Helpers.parseBoolean(split, 62, false);
         mSubtitleRefineMode = Helpers.parseInt(split, 63, SUBTITLE_REFINE_OFF);
         unpackByok(Helpers.parseStr(split, 64));
+        mSubtitleTuneColor = Helpers.parseInt(split, 65, SubtitleTuneSpec.COLOR_DEFAULT);
+        mSubtitleTuneBgOpacity = SubtitleTuneSpec.clampOpacity(
+                Helpers.parseInt(split, 66, SubtitleTuneSpec.BG_OPACITY_DEFAULT));
 
         if (speeds != null) {
             for (String speedSpec : speeds) {
@@ -995,7 +1023,8 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
                 mIsNumberKeySeekEnabled, mIsSkip24RateEnabled, mAfrPauseMs, mIsLiveChatEnabled, mLastSubtitleFormats, mLastSpeed, mRotationAngle,
                 mZoomPercents, mPlaybackMode, mAudioLanguage, mSubtitleLanguage, mEnabledSubtitlesPerChannel, mIsSubtitlesPerChannelEnabled,
                 mIsSpeedPerChannelEnabled, Helpers.mergeArray(mSpeeds.values().toArray()), mPitch, mIsSkipShortsEnabled, mLastAudioLanguages,
-                mIsVideoFlipEnabled, mIsAudioDelayEnabled, mSubtitleRefineMode, packByok()
+                mIsVideoFlipEnabled, mIsAudioDelayEnabled, mSubtitleRefineMode, packByok(),
+                mSubtitleTuneColor, mSubtitleTuneBgOpacity
         ));
     }
 

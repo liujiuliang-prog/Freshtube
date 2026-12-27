@@ -235,14 +235,8 @@ public class PlayerUIController extends BasePlayerController {
 
         settingsPresenter.appendSingleSwitch(AppDialogUtil.createSubtitleChannelOption(getContext()));
 
-        OptionCategory stylesCategory = AppDialogUtil.createSubtitleStylesCategory(getContext());
-        settingsPresenter.appendRadioCategory(stylesCategory.title, stylesCategory.options);
-
-        OptionCategory sizeCategory = AppDialogUtil.createSubtitleSizeCategory(getContext());
-        settingsPresenter.appendRadioCategory(sizeCategory.title, sizeCategory.options);
-
-        OptionCategory positionCategory = AppDialogUtil.createSubtitlePositionCategory(getContext());
-        settingsPresenter.appendRadioCategory(positionCategory.title, positionCategory.options);
+        // Freshtube v34.27: single "Subtitle appearance" entry -> compact 4-option dialog
+        AppDialogUtil.appendSubtitleTuneButton(getContext(), settingsPresenter);
 
         settingsPresenter.showDialog(subtitlesOrigCategoryTitle, mSetSubtitleButtonState);
     }

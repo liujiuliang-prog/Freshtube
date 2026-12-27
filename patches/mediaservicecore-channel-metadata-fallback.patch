@@ -1,3 +1,135 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/BrowseApi.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/BrowseApi.kt
+index ed27e93..2a6b397 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/BrowseApi.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/BrowseApi.kt
+@@ -19,6 +19,15 @@ internal interface BrowseApi {
+     @POST("https://www.youtube.com/youtubei/v1/browse")
+     fun getBrowseResult(@Body browseQuery: String?): Call<BrowseResult?>
+ 
++    /** Freshtube v34.28: lightweight channel page header (avatar + subscriber count). */
++    @Headers(
++        "Content-Type: application/json",
++        "User-Agent: " + DefaultHeaders.USER_AGENT_TV,
++        "Referer: https://www.youtube.com/tv"
++    )
++    @POST("https://www.youtube.com/youtubei/v1/browse")
++    fun getChannelHeaderResult(@Body browseQuery: String?): Call<ChannelHeaderResult?>
++
+     @Headers(
+         "Content-Type: application/json",
+         "User-Agent: " + DefaultHeaders.USER_AGENT_MOBILE_WEB,
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResult.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResult.kt
+new file mode 100644
+index 0000000..c5d69ce
+--- /dev/null
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResult.kt
+@@ -0,0 +1,69 @@
++package com.liskovsoft.youtubeapi.browse.v2.gen
++
++import com.liskovsoft.youtubeapi.common.models.gen.TextItem
++import com.liskovsoft.youtubeapi.common.models.gen.ThumbnailItem
++import com.liskovsoft.youtubeapi.common.models.gen.getText
++import com.liskovsoft.youtubeapi.common.models.gen.getOptimalResThumbnailUrl
++
++/**
++ * Freshtube v34.28: channel page (browseId=UC...) header, used as a fallback
++ * source for channel avatar and subscriber count when YouTube omits the
++ * videoOwner / channelOwner / collaboratorPanel blocks from watchNext.
++ *
++ * <p>Based on the TV channel page response (browse/tv/2026.02.21_channel_search.json):
++ * - avatar: header.pageHeaderRenderer.content.pageHeaderViewModel.image
++ *     .decoratedAvatarViewModel.avatar.avatarViewModel.image (or metadata.channelMetadataRenderer.avatar)
++ * - subscriber count: header.pageHeaderRenderer.content.pageHeaderViewModel.metadata
++ *     .contentMetadataViewModel.metadataRows[].metadataParts[].text
++ *     (e.g. "147K subscribers", "1.2万位订阅者").</p>
++ *
++ * <p>Pure data class (no Android/network dependency) so extraction is JVM-testable.</p>
++ */
++internal data class ChannelHeaderResult(
++    val header: PageHeaderRendererWrapper?,
++    val metadata: ChannelMetadataWrapper?
++) {
++    data class PageHeaderRendererWrapper(val pageHeaderRenderer: PageHeaderRenderer?)
++    data class PageHeaderRenderer(val content: PageHeaderContent?)
++    data class PageHeaderContent(val pageHeaderViewModel: PageHeaderViewModel?)
++    data class PageHeaderViewModel(
++        val image: AvatarImageWrapper?,
++        val metadata: ContentMetadataWrapper?
++    )
++    data class AvatarImageWrapper(val decoratedAvatarViewModel: DecoratedAvatarViewModel?)
++    data class DecoratedAvatarViewModel(val avatar: AvatarWrapper?)
++    data class AvatarWrapper(val avatarViewModel: AvatarViewModel?)
++    data class AvatarViewModel(val image: ThumbnailItem?)
++    data class ContentMetadataWrapper(val contentMetadataViewModel: ContentMetadataViewModel?)
++    data class ContentMetadataViewModel(val metadataRows: List<MetadataRow?>?)
++    data class MetadataRow(val metadataParts: List<MetadataPart?>?)
++    data class MetadataPart(val text: TextItem?)
++    data class ChannelMetadataWrapper(val channelMetadataRenderer: ChannelMetadataRenderer?)
++    data class ChannelMetadataRenderer(val avatar: ThumbnailItem?)
++}
++
++private val SUBSCRIBER_KEYWORDS = listOf(
++    "subscriber", "订阅", "подписчик", "abonnent", "suscriptor", "iscritti", "subscri"
++)
++
++/** Resolve the channel avatar URL from the channel page header. */
++internal fun ChannelHeaderResult.resolveAvatarUrl(): String? =
++    header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.image
++        ?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.getOptimalResThumbnailUrl()
++        ?: metadata?.channelMetadataRenderer?.avatar?.getOptimalResThumbnailUrl()
++
++/**
++ * Resolve the subscriber count text from the channel page header metadata rows.
++ * Matches a localized "subscriber(s)" keyword so video counts ("55 videos") are not mistaken.
++ */
++internal fun ChannelHeaderResult.resolveSubscriberCount(): String? {
++    val rows = header?.pageHeaderRenderer?.content?.pageHeaderViewModel?.metadata
++        ?.contentMetadataViewModel?.metadataRows ?: return null
++    return rows.firstNotNullOfOrNull { row ->
++        row?.metadataParts?.firstNotNullOfOrNull { part ->
++            part?.text?.getText()?.takeIf { text ->
++                SUBSCRIBER_KEYWORDS.any { text.contains(it, ignoreCase = true) }
++            }
++        }
++    }
++}
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/WatchNextService.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/WatchNextService.kt
+index 480eda2..6aa876b 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/WatchNextService.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/WatchNextService.kt
+@@ -19,6 +19,7 @@ import com.liskovsoft.youtubeapi.next.v2.gen.WatchNextResultContinuation
+ import com.liskovsoft.youtubeapi.next.v2.gen.getDislikeCount
+ import com.liskovsoft.youtubeapi.next.v2.gen.getLikeCount
+ import com.liskovsoft.youtubeapi.next.v2.gen.isEmpty
++import com.liskovsoft.youtubeapi.next.v2.impl.ChannelHeaderFallback
+ import com.liskovsoft.youtubeapi.next.v2.impl.MediaItemMetadataImpl
+ import com.liskovsoft.youtubeapi.service.YouTubeSignInService
+ 
+@@ -45,7 +46,23 @@ internal open class WatchNextService {
+             return null
+         }
+ 
+-        return MediaItemMetadataImpl(watchNext).apply {
++        // Freshtube v34.28: when watchNext omits channel blocks (avatar / subscriber count),
++        // resolve both from the channel page on this background thread. Must NOT be lazy inside
++        // the getters, which run on the main thread (would risk ANR as in v34.19).
++        val metadata = MediaItemMetadataImpl(watchNext)
++        val channelFallback = if (metadata.channelId != null &&
++            (metadata.authorImageUrl == null || metadata.subscriberCount == null)) {
++            ChannelHeaderFallback.resolve(metadata.channelId)
++        } else {
++            null
++        }
++        val result = if (channelFallback != null && !channelFallback.isEmpty()) {
++            MediaItemMetadataImpl(watchNext, channelFallback = channelFallback)
++        } else {
++            metadata
++        }
++
++        return result.apply {
+             channelId?.let {
+                 ChannelGroupServiceImpl.cachedChannel = ItemImpl(it, author, authorImageUrl)
+                 if (!YouTubeSignInService.instance().isSigned) {
 diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt
 index 7692924..93b66ee 100644
 --- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/gen/WatchNextHelper.kt
@@ -60,23 +192,204 @@ index 7692924..93b66ee 100644
  internal fun EngagementPanel.getMenuItems() = engagementPanelSectionListRenderer?.content?.listViewModel?.listItems
  private fun EngagementPanel.getDescriptionHeader(): VideoDescriptionHeaderRenderer? =
      getDescriptionItems()?.firstNotNullOfOrNull { it?.videoDescriptionHeaderRenderer }
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/ChannelHeaderFallback.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/ChannelHeaderFallback.kt
+new file mode 100644
+index 0000000..e5c4b27
+--- /dev/null
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/ChannelHeaderFallback.kt
+@@ -0,0 +1,53 @@
++package com.liskovsoft.youtubeapi.next.v2.impl
++
++import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper
++import com.liskovsoft.youtubeapi.browse.v2.BrowseApi
++import com.liskovsoft.youtubeapi.browse.v2.BrowseApiHelper
++import com.liskovsoft.youtubeapi.browse.v2.gen.ChannelHeaderResult
++import com.liskovsoft.youtubeapi.browse.v2.gen.resolveAvatarUrl
++import com.liskovsoft.youtubeapi.browse.v2.gen.resolveSubscriberCount
++import com.liskovsoft.youtubeapi.common.helpers.AppClient
++import java.util.concurrent.ConcurrentHashMap
++
++/**
++ * Freshtube v34.28: resolves channel avatar URL and subscriber count from the
++ * channel page (browseId=UC...) when YouTube omits the channel blocks from
++ * watchNext (which causes all videos to lose channel avatar and subscriber count).
++ *
++ * <p>Cached per channelId for the process lifetime: a channel's avatar and
++ * subscriber count rarely change within one session, so each channel is fetched
++ * at most once. Any network/parse error degrades to null without affecting
++ * playback metadata loading.</p>
++ */
++internal object ChannelHeaderFallback {
++    data class Info(val avatarUrl: String?, val subscriberCount: String?) {
++        fun isEmpty() = avatarUrl == null && subscriberCount == null
++    }
++
++    private val sCache = ConcurrentHashMap<String, Info>()
++    private val sApi: BrowseApi by lazy { RetrofitHelper.create(BrowseApi::class.java) }
++
++    /** Cached lookup (also used to avoid re-requesting a channel that returned nothing). */
++    fun getCached(channelId: String?): Info? = channelId?.let { sCache[it] }
++
++    /** Resolve from cache or, on miss, from the channel page browse endpoint. */
++    fun resolve(channelId: String?): Info? {
++        if (channelId == null) return null
++        sCache[channelId]?.let { return it }
++
++        val info = try {
++            val query = BrowseApiHelper.getChannelQuery(AppClient.TV, channelId)
++            val wrapper = sApi.getChannelHeaderResult(query)
++            val result = RetrofitHelper.get(wrapper)
++            // Only cache when a response actually arrived; a transient network failure
++            // must not poison the cache for the rest of the process.
++            result?.let { Info(it.resolveAvatarUrl(), it.resolveSubscriberCount()) }
++        } catch (e: Exception) {
++            null
++        }
++        if (info != null) {
++            sCache[channelId] = info
++        }
++        return info
++    }
++}
 diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
-index 2cad49f..ba55ce6 100644
+index 2cad49f..acf4564 100644
 --- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
 +++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/next/v2/impl/MediaItemMetadataImpl.kt
-@@ -107,10 +107,8 @@ internal data class MediaItemMetadataImpl(private val watchNextResult: WatchNext
+@@ -16,7 +16,8 @@ import com.liskovsoft.youtubeapi.browse.v2.gen.getShelfItems
+ import com.liskovsoft.youtubeapi.notifications.NotificationStateImplWrapper
+ 
+ internal data class MediaItemMetadataImpl(private val watchNextResult: WatchNextResult,
+-                                 private val suggestionsResult: WatchNextResult? = null) : MediaItemMetadata {
++                                 private val suggestionsResult: WatchNextResult? = null,
++                                 private val channelFallback: ChannelHeaderFallback.Info? = null) : MediaItemMetadata {
+     private val channelIdItem by lazy {
+         videoDetails?.getChannelId() ?: videoOwner?.getChannelId() ?: channelOwner?.getChannelId()
+     }
+@@ -107,9 +108,11 @@ internal data class MediaItemMetadataImpl(private val watchNextResult: WatchNext
          )
      }
      private val videoAuthor by lazy { videoDetails?.getUserName() }
 -    private val subscriberCountItem by lazy { videoOwner?.getSubscriberCount() ?: collaboratorPanel?.getSubscribersCount() }
--    private val videoAuthorImageUrl by lazy {
++    private val subscriberCountItem by lazy {
++        watchNextResult.resolveChannelSubscriberCount(videoOwner) ?: channelFallback?.subscriberCount
++    }
+     private val videoAuthorImageUrl by lazy {
 -        (videoOwner?.getThumbnails() ?: channelOwner?.getThumbnails() ?: collaboratorPanel?.getThumbnails())?.getOptimalResThumbnailUrl()
--    }
-+    private val subscriberCountItem by lazy { watchNextResult.resolveChannelSubscriberCount(videoOwner) }
-+    private val videoAuthorImageUrl by lazy { watchNextResult.resolveChannelAvatarUrl(videoOwner, channelOwner) }
++        watchNextResult.resolveChannelAvatarUrl(videoOwner, channelOwner) ?: channelFallback?.avatarUrl
+     }
      private val suggestionList by lazy {
          // NOTE: the result also contains unnamed sections (new suggestions type)
-         val list = suggestedSections
+diff --git a/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResultTest.kt b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResultTest.kt
+new file mode 100644
+index 0000000..8bc54ec
+--- /dev/null
++++ b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/browse/v2/gen/ChannelHeaderResultTest.kt
+@@ -0,0 +1,105 @@
++package com.liskovsoft.youtubeapi.browse.v2.gen
++
++import com.google.gson.Gson
++import com.liskovsoft.youtubeapi.common.models.gen.TextItem
++import com.liskovsoft.youtubeapi.common.models.gen.ThumbnailItem
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++/**
++ * Pure-JVM tests for Freshtube v34.28 channel page header fallback
++ * (avatar + subscriber count), based on the real TV channel page response.
++ */
++class ChannelHeaderResultTest {
++    private companion object {
++        const val AVATAR = "https://yt3.googleusercontent.com/ytc/channel-avatar=s900-c-k-c0x00ffffff-no-rj"
++        const val SUBSCRIBERS = "147K subscribers"
++        const val SHORT_SUBSCRIBERS = "1.2万位订阅者"
++
++        fun text(s: String) = TextItem(null, s, null, null)
++        fun thumb(url: String) = ThumbnailItem(listOf(ThumbnailItem.Thumbnail(url, "900", "900")), null)
++
++        fun header(avatarUrl: String?, rows: List<String?>?): ChannelHeaderResult {
++            val vm = ChannelHeaderResult.PageHeaderViewModel(
++                image = avatarUrl?.let {
++                    ChannelHeaderResult.AvatarImageWrapper(
++                        ChannelHeaderResult.DecoratedAvatarViewModel(
++                            ChannelHeaderResult.AvatarWrapper(
++                                ChannelHeaderResult.AvatarViewModel(thumb(it))
++                            )
++                        )
++                    )
++                },
++                metadata = rows?.let { r ->
++                    ChannelHeaderResult.ContentMetadataWrapper(
++                        ChannelHeaderResult.ContentMetadataViewModel(
++                            r.map { line ->
++                                ChannelHeaderResult.MetadataRow(
++                                    listOf(ChannelHeaderResult.MetadataPart(line?.let { text(it) }))
++                                )
++                            }
++                        )
++                    )
++                }
++            )
++            return ChannelHeaderResult(
++                ChannelHeaderResult.PageHeaderRendererWrapper(
++                    ChannelHeaderResult.PageHeaderRenderer(
++                        ChannelHeaderResult.PageHeaderContent(vm)
++                    )
++                ),
++                null
++            )
++        }
++    }
++
++    @Test
++    fun resolvesAvatarAndSubscriberFromHeader() {
++        val r = header(AVATAR, listOf("@channelhandle", SUBSCRIBERS, "55 videos"))
++        assertEquals(AVATAR, r.resolveAvatarUrl())
++        assertEquals(SUBSCRIBERS, r.resolveSubscriberCount())
++    }
++
++    @Test
++    fun localizedSubscriberKeywordRecognized() {
++        val r = header(AVATAR, listOf("@channelhandle", SHORT_SUBSCRIBERS, "55 videos"))
++        assertEquals(SHORT_SUBSCRIBERS, r.resolveSubscriberCount())
++    }
++
++    @Test
++    fun videoCountNotMistakenForSubscribers() {
++        val r = header(AVATAR, listOf("@channelhandle", "55 videos"))
++        assertNull(r.resolveSubscriberCount())
++    }
++
++    @Test
++    fun metadataAvatarFallbackWhenHeaderImageMissing() {
++        val r = ChannelHeaderResult(
++            null,
++            ChannelHeaderResult.ChannelMetadataWrapper(
++                ChannelHeaderResult.ChannelMetadataRenderer(thumb(AVATAR))
++            )
++        )
++        assertEquals(AVATAR, r.resolveAvatarUrl())
++        assertNull(r.resolveSubscriberCount())
++    }
++
++    @Test
++    fun parsesRealTVSampleFixture() {
++        val stream = javaClass.classLoader!!.getResourceAsStream("browse/tv/2026.02.21_channel_search.json")
++        val result = Gson().fromJson(stream.reader(), ChannelHeaderResult::class.java)
++        assertEquals("147K subscribers", result.resolveSubscriberCount())
++        assertEquals(
++            "https://yt3.googleusercontent.com/ytc/AIdro_kFamqrhi9MQxbP99-J07jtRji7E6Z7raDyGfluC7Lijg=s160-c-k-c0x00ffffff-no-rj",
++            result.resolveAvatarUrl()
++        )
++    }
++
++    @Test
++    fun emptyResultReturnsNull() {
++        val r = ChannelHeaderResult(null, null)
++        assertNull(r.resolveAvatarUrl())
++        assertNull(r.resolveSubscriberCount())
++    }
++}
 diff --git a/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/next/v2/gen/ChannelMetadataFallbackTest.kt b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/next/v2/gen/ChannelMetadataFallbackTest.kt
 new file mode 100644
 index 0000000..4190f75

@@ -5,7 +5,7 @@
 
 ## 下载 Freshtube
 
-- **最新版本（v34.7-fq，已移除鼠标定制）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/SmartTube-JL/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/SmartTube-JL/releases/download/v34.7-fq/Freshtube_ststable_34.7-fq_universal.apk)
+- **最新版本（v34.25）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/Freshtube/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/Freshtube/releases/download/v34.25/Freshtube_34.25_HomeDedupeAndSearchPanel.apk)（首页跨栏目去重、搜索固定顶栏与下拉、本地搜索历史兜底；含字幕精校、BYOK 翻译、连续播放）
 - Freshtube 的改动清单见仓库根目录 `Freshtube_修改清单.md`，应用内也可在 **设置 → 关于 → Freshtube 修改清单** 查看。
 - 自动发布：打 `v*-fq` tag 推送后由 GitHub Actions 自动构建上传（详见 `.github/workflows/freshtube-release.yml`），或本地运行 `tools/freshtube-release.sh`。
 

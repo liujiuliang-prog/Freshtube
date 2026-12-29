@@ -40,6 +40,13 @@ jobs:
             git -C MediaServiceCore apply ../patches/mediaservicecore-channel-metadata-fallback.patch || \
             echo "补丁已应用或不适用，跳过"
 
+      - name: Apply SharedModules DNS fast fallback patch
+        # 公共 DNS 裸 UDP 超时缩短，避免拖垮 OkHttp 20s 超时后才回退系统 DNS
+        run: |
+          git -C SharedModules apply --check ../patches/sharedmodules-dns-fast-fallback.patch 2>/dev/null && \
+            git -C SharedModules apply ../patches/sharedmodules-dns-fast-fallback.patch || \
+            echo "补丁已应用或不适用，跳过"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

@@ -12,6 +12,12 @@
     <color name="search_opaque">#0096a6</color>
     <color name="search_opaque_yellow">#ffaa3f</color>
 
+    <!-- Freshtube v34.29: single source of truth for the search box / filter capsule look -->
+    <color name="search_field_background">#EEEEEE</color>
+    <color name="search_field_text">#FF444444</color>
+    <color name="search_field_stroke_selected">#343434</color>
+    <color name="search_field_stroke_focused">#ffaa3f</color>
+
     <!-- Card view colors -->
     <color name="card_selected_background_white">#FFFFFF</color>
     <color name="card_selected_background_white_grey">#D3D3D3</color>

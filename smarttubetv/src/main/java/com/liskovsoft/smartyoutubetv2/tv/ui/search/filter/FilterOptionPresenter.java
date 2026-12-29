@@ -25,6 +25,10 @@ public class FilterOptionPresenter extends Presenter {
     private int mNormalText;
     private int mFocusedBg;
     private int mFocusedText;
+    private int mStrokeSelected;
+    private int mStrokeFocused;
+    private int mStrokeWidthSelected;
+    private int mStrokeWidthFocused;
     private int mCornerRadius;
     private int mChipHeight;
     private int mChipPaddingH;
@@ -48,14 +52,21 @@ public class FilterOptionPresenter extends Presenter {
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context ctx = parent.getContext();
-        mSelectedBg = ContextCompat.getColor(ctx, R.color.card_selected_background_white);
-        mSelectedText = ContextCompat.getColor(ctx, R.color.card_selected_text_grey);
-        mNormalBg = ContextCompat.getColor(ctx, R.color.card_default_background_dark);
-        mNormalText = ContextCompat.getColor(ctx, R.color.card_default_text);
-        mFocusedBg = ContextCompat.getColor(ctx, R.color.card_selected_background_yellow);
-        mFocusedText = ContextCompat.getColor(ctx, R.color.card_selected_text_black);
+        // Freshtube v34.29: capsules share the search box's light-grey surface and
+        // dark text; expanded/focused states are told apart by border + weight
+        // instead of loud teal/white/orange fills.
+        mNormalBg = ContextCompat.getColor(ctx, R.color.search_field_background);
+        mSelectedBg = mNormalBg;
+        mFocusedBg = mNormalBg;
+        mNormalText = ContextCompat.getColor(ctx, R.color.search_field_text);
+        mSelectedText = mNormalText;
+        mFocusedText = mNormalText;
+        mStrokeSelected = ContextCompat.getColor(ctx, R.color.search_field_stroke_selected);
+        mStrokeFocused = ContextCompat.getColor(ctx, R.color.search_field_stroke_focused);
         float density = ctx.getResources().getDisplayMetrics().density;
         mCornerRadius = (int) (12 * density);
+        mStrokeWidthSelected = (int) (2 * density);
+        mStrokeWidthFocused = (int) (3 * density);
         // v34.19: compact chips so all 7 dimension capsules + reset fit on one line
         // without crowding the soft keyboard / suggestions / history rows.
         mChipHeight = (int) (40 * density);
@@ -122,6 +133,12 @@ public class FilterOptionPresenter extends Presenter {
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setCornerRadius(mCornerRadius);
         drawable.setColor(bg);
+        // v34.29: border conveys expanded / D-pad focused state on the shared surface.
+        if (focused) {
+            drawable.setStroke(mStrokeWidthFocused, mStrokeFocused);
+        } else if (selectedLook) {
+            drawable.setStroke(mStrokeWidthSelected, mStrokeSelected);
+        }
         view.setBackground(drawable);
         view.setTextColor(fg);
         view.setTypeface(null, selectedLook || focused ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);

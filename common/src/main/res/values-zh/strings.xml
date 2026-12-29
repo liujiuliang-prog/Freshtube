@@ -951,4 +951,20 @@
     <string name="subtitle_tune_color_yellow">黄字黑底</string>
     <string name="subtitle_tune_bg_opacity">背景浓度</string>
     <string name="subtitle_tune_reset">恢复默认样式</string>
+    <!-- Freshtube v34.29 网络自动调整 -->
+    <string name="auto_adjust_network">自动调整网络</string>
+    <string name="auto_adjust_network_desc">出现连接异常时自动尝试恢复，不会改动你手动设置的选项</string>
+    <string name="auto_adjust_network_check">立即检测并修复</string>
+    <string name="auto_adjust_network_undo">撤销上次自动调整</string>
+    <string name="auto_adjust_network_status_ok">网络状态：正常</string>
+    <string name="auto_adjust_network_status_fixed">网络状态：%1$s（重启应用后生效）</string>
+    <string name="auto_adjust_network_action_dns">DNS 已恢复系统默认</string>
+    <string name="auto_adjust_network_action_tls">已开启兼容性加密</string>
+    <string name="auto_adjust_network_action_engine">联网引擎已切回默认</string>
+    <string name="auto_adjust_network_fixed_dns">已自动调整：DNS 已恢复系统默认，请重启应用</string>
+    <string name="auto_adjust_network_fixed_tls">已自动调整：已开启兼容性加密，请重启应用</string>
+    <string name="auto_adjust_network_fixed_engine">已自动调整：联网引擎已切回默认</string>
+    <string name="auto_adjust_network_check_ok">检测完成：网络正常</string>
+    <string name="auto_adjust_network_check_failed">检测未通过：当前没有可自动调整的项目</string>
+    <string name="auto_adjust_network_undone">已撤销上次自动调整，请重启应用</string>
 </resources>

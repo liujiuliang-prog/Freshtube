@@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.common.proxy.ProxyManager;
 import com.liskovsoft.smartyoutubetv2.common.proxy.WebProxyDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
+import com.liskovsoft.smartyoutubetv2.common.utils.NetworkAutoAdjuster;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
@@ -721,6 +722,30 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
     private void appendNetworkCategory(AppDialogPresenter settingsPresenter) {
         String title = getContext().getString(R.string.network_settings);
         settingsPresenter.appendSingleButton(UiOptionItem.from(title, optionItem -> {
+            // Freshtube v34.29: automatic adjustment sits above the untouched manual settings.
+            settingsPresenter.appendSingleSwitch(UiOptionItem.from(
+                    getContext().getString(R.string.auto_adjust_network),
+                    getContext().getString(R.string.auto_adjust_network_desc) + "\n"
+                            + NetworkAutoAdjuster.getStatusText(getContext()),
+                    option -> NetworkAutoAdjuster.setEnabled(getContext(), option.isSelected()),
+                    NetworkAutoAdjuster.isEnabled(getContext())));
+
+            settingsPresenter.appendSingleButton(UiOptionItem.from(
+                    getContext().getString(R.string.auto_adjust_network_check),
+                    option -> {
+                        settingsPresenter.closeDialog();
+                        NetworkAutoAdjuster.checkNow(getContext(), null);
+                    }));
+
+            if (NetworkAutoAdjuster.hasUndo(getContext())) {
+                settingsPresenter.appendSingleButton(UiOptionItem.from(
+                        getContext().getString(R.string.auto_adjust_network_undo),
+                        option -> {
+                            settingsPresenter.closeDialog();
+                            NetworkAutoAdjuster.undo(getContext());
+                        }));
+            }
+
             appendNetworkErrorFixing(settingsPresenter);
 
             appendProxyManager(settingsPresenter);
@@ -760,6 +785,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.enable_conscrypt),
                 getContext().getString(R.string.enable_conscrypt_desc),
                 option -> {
+                    NetworkAutoAdjuster.markManualConscrypt(getContext());
                     mNetworkData.setConscryptEnabled(option.isSelected());
                     mRestartApp = true;
                 },
@@ -778,6 +804,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
         options.add(UiOptionItem.from(getContext().getString(R.string.default_option),
                 option -> {
+                    NetworkAutoAdjuster.markManualDns(getContext());
+                    NetworkAutoAdjuster.markManualEngine(getContext());
                     // OkHttp is the only engine that supports custom DNS
                     mPlayerTweaksData.setPlayerDataSource(Utils.getFasterDataSource());
                     mPlayerTweaksData.setPreferredDnsType(PlayerTweaksData.DNS_TYPE_SYSTEM);
@@ -788,6 +816,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from("IPv4 DNS",
                 getContext().getString(R.string.prefer_ipv4_desc),
                 option -> {
+                    NetworkAutoAdjuster.markManualDns(getContext());
+                    NetworkAutoAdjuster.markManualEngine(getContext());
                     // OkHttp is the only engine that supports custom DNS
                     mPlayerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP);
                     mPlayerTweaksData.setPreferredDnsType(PlayerTweaksData.DNS_TYPE_IPV4);
@@ -798,6 +828,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from("Google DNS",
                 getContext().getString(R.string.prefer_ipv4_desc),
                 option -> {
+                    NetworkAutoAdjuster.markManualDns(getContext());
+                    NetworkAutoAdjuster.markManualEngine(getContext());
                     // OkHttp is the only engine that supports custom DNS
                     mPlayerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP);
                     mPlayerTweaksData.setPreferredDnsType(PlayerTweaksData.DNS_TYPE_GOOGLE);
@@ -809,7 +841,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
     }
 
     private void appendNetworkEngineCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createNetworkEngineCategory(getContext());
+        OptionCategory category = AppDialogUtil.createNetworkEngineCategory(
+                getContext(), () -> {}, () -> NetworkAutoAdjuster.markManualEngine(getContext()));
         settingsPresenter.appendCategory(category);
     }
 

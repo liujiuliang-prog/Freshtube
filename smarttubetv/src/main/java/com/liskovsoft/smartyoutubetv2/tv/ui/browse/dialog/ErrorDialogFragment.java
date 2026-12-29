@@ -21,7 +21,9 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     private static final boolean TRANSLUCENT = true;
     private static final int TIMER_DELAY = 1000;
     // Override style value 'lb_error_message_max_lines'
-    private static final int NORMAL_MAX_LINES = 7;
+    // Freshtube v34.29: 7 lines cut off the 6 generic hints + real exception stack;
+    // allow the first lines of the actual cause to stay visible.
+    private static final int NORMAL_MAX_LINES = 12;
     private static final int EXPANDED_MAX_LINES = 15;
 
     private final Handler mHandler = new Handler();

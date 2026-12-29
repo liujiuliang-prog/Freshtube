@@ -44,6 +44,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.recommend.HomeFeedFilter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.utils.NetworkAutoAdjuster;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.ArrayList;
@@ -1239,6 +1240,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         // a 30s background retry, so a truly broken connection still recovers.
         if (viewIsEmpty && error != null) {
             if (!Utils.fixRetrofitErrors(getContext(), error)) {
+                NetworkAutoAdjuster.onError(getContext(), error);
                 Utils.postDelayed(mRefreshSection, 30_000);
             }
         }

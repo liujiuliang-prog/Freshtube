@@ -18,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.BufferingDetector;
 import com.liskovsoft.smartyoutubetv2.common.misc.BufferingDetector.OnLongBuffering;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
+import com.liskovsoft.smartyoutubetv2.common.utils.NetworkAutoAdjuster;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
@@ -79,28 +80,22 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             disableSubtitles();
             mVideoLoaderController.reloadVideo();
         } else if (isOfflineVideo() && !mBufferingDetector.isPlayable()) {
-            int requiredEngine = PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP;
-            int customDns = PlayerTweaksData.DNS_TYPE_GOOGLE;
-            boolean isCustomEngineEnabled = getPlayerTweaksData().getPlayerDataSource() == requiredEngine;
-            boolean isCustomDnsEnabled = getPlayerTweaksData().getPreferredDnsType() == customDns;
-            boolean isCustomDnsActive = isCustomEngineEnabled && isCustomDnsEnabled;
-            if (getPlayer().getPositionMs() == 0 && !isCustomDnsActive && !getPlayerTweaksData().isNetworkErrorFixingDisabled()) {
-                // Exclude possible PoToken errors. Upon resume there's no 60 sec PoToken attestation window, so a resumed video fails instantly.
-                // Wrong DNS resolving could cause hanging at start
-                // Do switch to only engine that respects custom DNS settings
-                MessageHelpers.showLongMessage(getContext(), "Fixing incorrect DNS resolution. App restart needed...");
-                getPlayerTweaksData().setPlayerDataSource(requiredEngine);
-                getPlayerTweaksData().setPreferredDnsType(customDns);
-                if (!isCustomDnsEnabled) {
-                    // Restart app to reinit OkHttp internal objects
-                    Utils.restartTheApp(getContext());
-                } else {
-                    mVideoLoaderController.restartEngine();
-                }
-            } else {
+            // Freshtube v34.29: never auto-switch to Google DNS. PublicDnsResolver.google()
+            // sends raw UDP to 8.8.8.8 bypassing the system resolver, which breaks BotGuard
+            // JS (poToken) fetching on proxy networks (see v34.28 DNS diagnosis).
+            // If Google DNS is already selected, rescue by restoring system DNS.
+            if (getPlayerTweaksData().getPreferredDnsType() == PlayerTweaksData.DNS_TYPE_GOOGLE
+                    && !getPlayerTweaksData().isNetworkErrorFixingDisabled()) {
+                MessageHelpers.showLongMessage(getContext(), "Restoring system DNS. App restart needed...");
+                getPlayerTweaksData().setPreferredDnsType(PlayerTweaksData.DNS_TYPE_SYSTEM);
+                getPlayerTweaksData().setPlayerDataSource(Utils.getFasterDataSource());
+                Utils.restartTheApp(getContext());
+            } else if (getPlayer().getPositionMs() == 0 && !getPlayerTweaksData().isNetworkErrorFixingDisabled()) {
                 // Also, some clients like ANDROID_REEL may just hang at start
                 MessageHelpers.showLongMessage(getContext(), "Fixing stalled client...");
                 YouTubeServiceManager.instance().switchNextClientNow();
+                mVideoLoaderController.reloadVideo();
+            } else {
                 mVideoLoaderController.reloadVideo();
             }
         } else {
@@ -397,6 +392,9 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
         if (Utils.fixRetrofitErrors(getContext(), error)) {
             return;
         }
+
+        // Freshtube v34.29: unified network self-healing (never touches proxy/VPN settings).
+        NetworkAutoAdjuster.onError(getContext(), error);
 
         if (Helpers.containsAny(message, "Unexpected token", "Syntax error", "invalid argument") || // temporal fix
                 Helpers.equalsAny(className, "PoTokenException", "BadWebViewException")) {

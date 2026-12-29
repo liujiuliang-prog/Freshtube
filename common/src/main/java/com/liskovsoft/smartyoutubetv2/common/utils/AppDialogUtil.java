@@ -938,12 +938,18 @@ public class AppDialogUtil {
     }
 
     public static OptionCategory createNetworkEngineCategory(Context context, Runnable onModeSelected) {
+        return createNetworkEngineCategory(context, onModeSelected, () -> {});
+    }
+
+    public static OptionCategory createNetworkEngineCategory(Context context, Runnable onModeSelected,
+                                                             Runnable onManualSelected) {
         PlayerTweaksData playerTweaksData = PlayerTweaksData.instance(context);
         List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from(context.getString(R.string.default_option),
                 context.getString(R.string.default_stack_desc),
                 option -> {
+                    onManualSelected.run();
                     playerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_DEFAULT);
                     onModeSelected.run();
                 },
@@ -952,6 +958,7 @@ public class AppDialogUtil {
         options.add(UiOptionItem.from("Cronet",
                 context.getString(R.string.cronet_desc),
                 option -> {
+                    onManualSelected.run();
                     playerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_CRONET);
                     onModeSelected.run();
                 },
@@ -960,6 +967,7 @@ public class AppDialogUtil {
         options.add(UiOptionItem.from("OkHttp",
                 context.getString(R.string.okhttp_desc),
                 option -> {
+                    onManualSelected.run();
                     playerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP);
                     onModeSelected.run();
                 },

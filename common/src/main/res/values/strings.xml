@@ -955,4 +955,20 @@
     <string name="subtitle_tune_color_yellow">Yellow text on black</string>
     <string name="subtitle_tune_bg_opacity">Background opacity</string>
     <string name="subtitle_tune_reset">Use default style</string>
+    <!-- Freshtube v34.29 automatic network adjustment -->
+    <string name="auto_adjust_network">Automatic network adjustment</string>
+    <string name="auto_adjust_network_desc">Recovers from connection problems without changing options you set manually</string>
+    <string name="auto_adjust_network_check">Check and fix now</string>
+    <string name="auto_adjust_network_undo">Undo last automatic adjustment</string>
+    <string name="auto_adjust_network_status_ok">Network status: OK</string>
+    <string name="auto_adjust_network_status_fixed">Network status: %1$s (restart app to apply)</string>
+    <string name="auto_adjust_network_action_dns">DNS restored to system default</string>
+    <string name="auto_adjust_network_action_tls">TLS compatibility enabled</string>
+    <string name="auto_adjust_network_action_engine">Network engine switched to default</string>
+    <string name="auto_adjust_network_fixed_dns">Auto-adjusted: DNS restored to system default. Restart the app to apply.</string>
+    <string name="auto_adjust_network_fixed_tls">Auto-adjusted: TLS compatibility enabled. Restart the app to apply.</string>
+    <string name="auto_adjust_network_fixed_engine">Auto-adjusted: network engine switched to default.</string>
+    <string name="auto_adjust_network_check_ok">Check complete: network is working</string>
+    <string name="auto_adjust_network_check_failed">Check failed: no automatic adjustment was applicable</string>
+    <string name="auto_adjust_network_undone">Last automatic adjustment undone. Restart the app to apply.</string>
 </resources>

@@ -1,0 +1,20 @@
+diff --git a/sharedutils/src/main/java/com/liskovsoft/sharedutils/okhttp/PublicDnsResolver.java b/sharedutils/src/main/java/com/liskovsoft/sharedutils/okhttp/PublicDnsResolver.java
+index 7fb25bf..e634ad1 100644
+--- a/sharedutils/src/main/java/com/liskovsoft/sharedutils/okhttp/PublicDnsResolver.java
++++ b/sharedutils/src/main/java/com/liskovsoft/sharedutils/okhttp/PublicDnsResolver.java
+@@ -120,11 +120,13 @@ public class PublicDnsResolver implements Dns {
+     }
+ 
+     public static Dns google() {
+-        return new PublicDnsResolver("8.8.8.8", "8.8.4.4", 5);
++        // Freshtube v34.29: fail fast so a blocked raw-UDP 53 never eats the
++        // OkHttp 20s timeout before falling back to Dns.SYSTEM.
++        return new PublicDnsResolver("8.8.8.8", "8.8.4.4", 2);
+     }
+ 
+     public static Dns cloudflare() {
+-        return new PublicDnsResolver("1.1.1.1", "1.0.0.1", 5);
++        return new PublicDnsResolver("1.1.1.1", "1.0.0.1", 2);
+     }
+ }
+ 

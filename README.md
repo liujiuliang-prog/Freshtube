@@ -5,7 +5,7 @@
 
 ## 下载 Freshtube
 
-- **最新版本（v34.30）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/Freshtube/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/Freshtube/releases/download/v34.30/Freshtube_34.30_GroupedSubscriptionsRSSFix.apk)（修复订阅分组随机霸屏：RSS 并发限流、失败重试、元数据同步失败不再丢弃整频道视频；含搜索胶囊同色、合规版网络自动调整、频道头像与订阅数兜底、播放器字幕调整、首页去重、搜索固定顶栏与下拉、本地搜索历史、字幕精校、BYOK 翻译、连续播放）
+- **最新版本（v34.31）**：[打开 Releases 页面](https://github.com/liujiuliang-prog/Freshtube/releases) 或 [直接下载 APK](https://github.com/liujiuliang-prog/Freshtube/releases/download/v34.31/Freshtube_34.31_GroupedSubscriptionsRSSFix.apk)（版本号提升可覆盖 34.30 安装；修复订阅分组随机霸屏：RSS 并发限流、失败重试、元数据同步失败不再丢弃整频道视频；含搜索胶囊同色、合规版网络自动调整、频道头像与订阅数兜底、播放器字幕调整、首页去重、搜索固定顶栏与下拉、本地搜索历史、字幕精校、BYOK 翻译、连续播放）
 - Freshtube 的改动清单见仓库根目录 `Freshtube_修改清单.md`，应用内也可在 **设置 → 关于 → Freshtube 修改清单** 查看。
 - 自动发布：打 `v*-fq` tag 推送后由 GitHub Actions 自动构建上传（详见 `.github/workflows/freshtube-release.yml`），或本地运行 `tools/freshtube-release.sh`。
 

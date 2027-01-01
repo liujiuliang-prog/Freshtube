@@ -1,0 +1,99 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/rss/RssService.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/rss/RssService.kt
+index 8f2c383..cb87304 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/rss/RssService.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/rss/RssService.kt
+@@ -3,6 +3,7 @@ package com.liskovsoft.youtubeapi.rss
+ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
+ import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
+ import com.liskovsoft.sharedutils.helpers.Helpers
++import com.liskovsoft.sharedutils.mylogger.Log
+ import com.liskovsoft.youtubeapi.browse.v2.BrowseService2
+ import com.liskovsoft.youtubeapi.browse.v2.BrowseService2Wrapper
+ import com.liskovsoft.youtubeapi.app.nsigsolver.common.YouTubeInfoExtractor
+@@ -13,12 +14,17 @@ import kotlinx.coroutines.async
+ import kotlinx.coroutines.coroutineScope
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.sync.Semaphore
++import kotlinx.coroutines.sync.withPermit
+ import kotlinx.coroutines.withContext
++import java.util.Collections
+ import java.util.concurrent.CopyOnWriteArrayList
+ 
+ internal object RssService {
++    private const val TAG: String = "RssService"
+     private const val RSS_URL: String = "https://www.youtube.com/feeds/videos.xml?channel_id="
+     private const val MAX_ITEMS = 100 // NOTE: Limit the result. Unlimited has veeery long loading and often crashing.
++    private const val MAX_CONCURRENT_CHANNELS = 5 // Freshtube v34.30: bound concurrent requests on the shared OkHttp pool
+ 
+     @JvmStatic
+     @JvmOverloads
+@@ -44,15 +50,29 @@ internal object RssService {
+ 
+     private fun fetchFeeds(channelIds: List<String>): MutableList<MediaItem> = runBlocking {
+         val items = CopyOnWriteArrayList<MediaItem>()
++        val failedChannelIds = Collections.synchronizedList(mutableListOf<String>())
++        val throttle = Semaphore(MAX_CONCURRENT_CHANNELS)
+ 
+         coroutineScope { // wait for all child coroutines complete
+             for (channelId in channelIds) {
+                 launch {
+-                    fetchFeed(channelId)?.let { items.addAll(it) }
++                    throttle.withPermit {
++                        val feed = fetchFeed(channelId)
++                        if (feed != null) {
++                            items.addAll(feed)
++                        } else {
++                            failedChannelIds.add(channelId)
++                        }
++                    }
+                 }
+             }
+         }
+ 
++        if (failedChannelIds.isNotEmpty()) {
++            Log.w(TAG, "RSS failed for %d/%d channels: %s",
++                failedChannelIds.size, channelIds.size, failedChannelIds.joinToString(","))
++        }
++
+         return@runBlocking items.toMutableList()
+     }
+ 
+@@ -68,12 +88,18 @@ internal object RssService {
+ 
+     private suspend fun fetchFeed(channelId: String): List<MediaItem>? = withContext(Dispatchers.IO) {
+         try {
+-            val rssContent = YouTubeInfoExtractor.downloadWebpage(RSS_URL + channelId)
++            // Freshtube v34.30: retry transient failures instead of silently dropping the whole channel
++            val rssContent = YouTubeInfoExtractor.downloadWebpageWithRetries(RSS_URL + channelId, "rssFeed")
+             val result = YouTubeRssParser(Helpers.toStream(rssContent)).parse()
+-            syncWithChannel(channelId, result)
++            // Freshtube v34.30: metadata sync is optional — its failure must never discard RSS items
++            try {
++                syncWithChannel(channelId, result)
++            } catch (e: Exception) {
++                Log.w(TAG, "Metadata sync failed for %s: %s", channelId, e.message)
++            }
+             result
+         } catch (e: Exception) {
+-            e.printStackTrace()
++            Log.w(TAG, "Can't load RSS for %s: %s", channelId, e.message)
+             null
+         }
+     }
+@@ -84,12 +110,9 @@ internal object RssService {
+      *
+      * Freshtube fix for grouped subscriptions:
+      * The original code used Helpers.removeIf(result) to DROP every item whose
+-     * videoId wasn't in THIS channel's grid. But `result` is the aggregated feed
+-     * of ALL channels in the group, and syncWithChannel runs once per channel in
+-     * parallel. Each channel therefore pruned the whole multi-channel result down
+-     * to just its own videos, and whichever channel finished last "won" — so a
+-     * group showed only ONE channel and randomly changed on refresh. We must only
+-     * enrich matching items and NEVER remove items here.
++     * videoId wasn't in this channel's grid. Keep all RSS items and only enrich
++     * matching ones; the whole call is wrapped in a try/catch by fetchFeed so a
++     * failing grid request never drops the channel's RSS videos.
+      */
+     private fun syncWithChannel(channelId: String, result: List<MediaItem>) {
+         val group = getBrowseService2().getChannelAsGrid(channelId)
